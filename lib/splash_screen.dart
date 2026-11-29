@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'login_screen.dart';
 import 'main.dart';
 import 'onboarding_screen.dart';
 import 'services/app_data.dart';
@@ -46,6 +47,8 @@ class _SplashScreenState extends State<SplashScreen>
     final Widget destination;
     if (AppData.isLoggedIn) {
       destination = const MainNavigation();
+    } else if (AppData.onboardingDone) {
+      destination = const LoginScreen();
     } else {
       destination = const OnboardingScreen();
     }
