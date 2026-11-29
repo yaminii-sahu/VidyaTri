@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,9 +146,13 @@ void main() {
   group('VidyaTri Widget & Navigation Tests', () {
     testWidgets('LoginScreen renders and validates empty input',
         (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await tester.pumpWidget(
         const VidyaTri(initialScreen: LoginScreen()),
       );
+      await tester.pumpAndSettle();
       expect(find.text('Welcome to VidyaTri'), findsOneWidget);
       expect(find.text('Login'), findsOneWidget);
 
