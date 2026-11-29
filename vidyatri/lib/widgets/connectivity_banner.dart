@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
+import '../services/api_service.dart';
 import '../services/app_data.dart';
 import '../services/app_strings.dart';
 
@@ -40,7 +41,10 @@ class _ConnectivityBannerState extends State<ConnectivityBanner> {
           _showBackOnline = false;
         });
       } else {
-        AppData.syncPendingOperations();
+        // Re-probe active backend host whenever network reconnects
+        ApiService.probeAndDiscoverBackend().then((_) {
+          AppData.syncPendingOperations();
+        });
         setState(() {
           _isOnline = true;
           _showBackOnline = true;

@@ -136,6 +136,12 @@ class AppData {
         }
       } catch (_) {}
     }
+
+    // Initialize ApiService and trigger auto-sync if pending items exist
+    await ApiService.initialize();
+    if (pendingSyncNotifier.value.isNotEmpty) {
+      syncPendingOperations();
+    }
   }
 
   static Future<ThemeMode> loadSavedThemeMode() async {
