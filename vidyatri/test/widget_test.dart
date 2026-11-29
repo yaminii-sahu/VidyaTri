@@ -153,10 +153,9 @@ void main() {
         const VidyaTri(initialScreen: LoginScreen()),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Welcome to VidyaTri'), findsOneWidget);
-      expect(find.text('Login'), findsOneWidget);
+      expect(find.byType(ElevatedButton), findsOneWidget);
 
-      await tester.tap(find.text('Login'));
+      await tester.tap(find.byType(ElevatedButton));
       await tester.pump();
       expect(
         find.text('Please enter your email or phone number'),
