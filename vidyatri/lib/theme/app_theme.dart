@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 class AppColor {
-  // Light mode colors
-  static const Color lightBackground = Color(0xFFFFF9F0);
+  // Light mode colors (VidyaTri EdTech Design System)
+  static const Color lightBackground = Color(0xFFF7F8FF);
   static const Color lightCard = Color(0xFFFFFFFF);
+  static const Color primaryNavy = Color(0xFF10213C);
   static const Color primaryPurple = Color(0xFF6C63FF);
-  static const Color accentYellow = Color(0xFFFFC857);
+  static const Color accentYellow = Color(0xFFFFB21A);
+  static const Color lavender = Color(0xFFEDE5FF);
+  static const Color lightPurple = Color(0xFFB8B5FF);
   static const Color mint = Color(0xFF4ECDC4);
-  static const Color lightText = Color(0xFF25243A);
+  static const Color lightText = Color(0xFF172B55);
+  static const Color secondaryText = Color(0xFF777986);
   static const Color success = Color(0xFF52B788);
   static const Color error = Color(0xFFFF6B6B);
 

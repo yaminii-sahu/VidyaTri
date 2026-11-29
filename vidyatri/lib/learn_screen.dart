@@ -72,7 +72,7 @@ class LearnScreen extends StatelessWidget {
                             maxCrossAxisExtent: 400,
                             crossAxisSpacing: 16,
                             mainAxisSpacing: 16,
-                            childAspectRatio: 2.8,
+                            mainAxisExtent: 120,
                           ),
                           itemCount: CurriculumData.subjects.length,
                           itemBuilder: (context, index) {

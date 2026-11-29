@@ -182,26 +182,32 @@ void main() {
 
     testWidgets('MainNavigation switches between all 5 tabs',
         (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(
         const VidyaTri(initialScreen: MainNavigation()),
       );
       await tester.pump();
 
-      expect(find.text('Daily Quests'), findsOneWidget);
+      expect(find.text('Continue Learning'), findsWidgets);
+      expect(find.text('Quick Actions'), findsOneWidget);
 
-      await tester.tap(find.text('Learn'), warnIfMissed: false);
+      await tester.tap(find.text('Learn').first, warnIfMissed: false);
       await tester.pump();
       expect(find.text('Mathematics'), findsWidgets);
 
-      await tester.tap(find.text('Play'), warnIfMissed: false);
+      await tester.tap(find.text('Play').first, warnIfMissed: false);
       await tester.pump();
       expect(find.text('Quick Quiz'), findsOneWidget);
 
-      await tester.tap(find.text('Rewards'), warnIfMissed: false);
+      await tester.tap(find.text('Rewards').first, warnIfMissed: false);
       await tester.pump();
       expect(find.text('Reward Shop'), findsOneWidget);
 
-      await tester.tap(find.text('Profile'), warnIfMissed: false);
+      await tester.tap(find.text('Profile').first, warnIfMissed: false);
       await tester.pump();
       expect(find.text('Edit Profile'), findsOneWidget);
     });
