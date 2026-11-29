@@ -17,11 +17,13 @@ import 'signup_screen.dart';
 class LoginScreen extends StatefulWidget {
   final bool isEmbedded;
   final VoidCallback? onBackPressed;
+  final VoidCallback? onSignUpTapped;
 
   const LoginScreen({
     super.key,
     this.isEmbedded = false,
     this.onBackPressed,
+    this.onSignUpTapped,
   });
 
   @override
@@ -514,12 +516,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           GestureDetector(
                             onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const SignupScreen(),
-                                ),
-                              );
+                              if (widget.onSignUpTapped != null) {
+                                widget.onSignUpTapped!();
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const SignupScreen(),
+                                  ),
+                                );
+                              }
                             },
                             child: const Text(
                               'Sign Up',

@@ -534,6 +534,177 @@ class _RoleSelectionPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// Screen: Account Created Successfully Illustration (Victory student with raised fist, books, check badge)
+class AccountSuccessIllustration extends StatelessWidget {
+  final double height;
+
+  const AccountSuccessIllustration({super.key, this.height = 190});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: AspectRatio(
+        aspectRatio: 1.25,
+        child: CustomPaint(
+          painter: _AccountSuccessPainter(),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountSuccessPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // 1. Soft lavender blob backdrop
+    final blobPaint = Paint()
+      ..color = VidyaTriColors.lavenderBlob.withValues(alpha: 0.85)
+      ..style = PaintingStyle.fill;
+
+    final blobPath = Path()
+      ..moveTo(w * 0.22, h * 0.3)
+      ..cubicTo(w * 0.05, h * 0.5, w * 0.15, h * 0.88, w * 0.5, h * 0.92)
+      ..cubicTo(w * 0.85, h * 0.94, w * 0.95, h * 0.7, w * 0.9, h * 0.38)
+      ..cubicTo(w * 0.85, h * 0.18, w * 0.55, h * 0.12, w * 0.22, h * 0.3)
+      ..close();
+    canvas.drawPath(blobPath, blobPaint);
+
+    // 2. Yellow Sparkle Strokes
+    final sparklePaint = Paint()
+      ..color = VidyaTriColors.yellowAccent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+
+    // Sparkles left
+    canvas.drawLine(Offset(w * 0.16, h * 0.32), Offset(w * 0.21, h * 0.35), sparklePaint);
+    canvas.drawLine(Offset(w * 0.14, h * 0.38), Offset(w * 0.19, h * 0.39), sparklePaint);
+
+    // Sparkles right
+    canvas.drawLine(Offset(w * 0.82, h * 0.4), Offset(w * 0.87, h * 0.38), sparklePaint);
+    canvas.drawLine(Offset(w * 0.83, h * 0.46), Offset(w * 0.88, h * 0.48), sparklePaint);
+
+    // 3. Floating Golden Checkmark Badge in Top Right
+    final badgeCenter = Offset(w * 0.8, h * 0.32);
+    final badgeRadius = w * 0.085;
+    canvas.drawCircle(badgeCenter, badgeRadius, Paint()..color = VidyaTriColors.yellowAccent);
+
+    // Checkmark inside badge
+    final checkPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final checkPath = Path()
+      ..moveTo(badgeCenter.dx - badgeRadius * 0.42, badgeCenter.dy)
+      ..lineTo(badgeCenter.dx - badgeRadius * 0.1, badgeCenter.dy + badgeRadius * 0.35)
+      ..lineTo(badgeCenter.dx + badgeRadius * 0.45, badgeCenter.dy - badgeRadius * 0.35);
+    canvas.drawPath(checkPath, checkPaint);
+
+    // 4. Stack of books on the right
+    final book1 = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.68, h * 0.68, w * 0.22, h * 0.045), const Radius.circular(2));
+    final book2 = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.69, h * 0.635, w * 0.2, h * 0.045), const Radius.circular(2));
+    final book3 = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.71, h * 0.59, w * 0.18, h * 0.045), const Radius.circular(2));
+    canvas.drawRRect(book1, Paint()..color = VidyaTriColors.navyText);
+    canvas.drawRRect(book2, Paint()..color = VidyaTriColors.yellowAccent);
+    canvas.drawRRect(book3, Paint()..color = const Color(0xFF6B7FD7));
+
+    // 5. Cheerful Boy with Backpack raising victory fist!
+    // Backpack strap
+    final backpackPaint = Paint()..color = const Color(0xFF1B326B);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.25, h * 0.54, w * 0.1, h * 0.28), const Radius.circular(8)),
+      backpackPaint,
+    );
+
+    // Curly Hair
+    final hairPaint = Paint()..color = const Color(0xFF221513);
+    canvas.drawCircle(Offset(w * 0.46, h * 0.38), w * 0.1, hairPaint);
+    canvas.drawCircle(Offset(w * 0.52, h * 0.36), w * 0.065, hairPaint);
+    canvas.drawCircle(Offset(w * 0.4, h * 0.4), w * 0.06, hairPaint);
+
+    // Face
+    final skinPaint = Paint()..color = const Color(0xFFFFD1BA);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.47, h * 0.43), width: w * 0.15, height: h * 0.17),
+      skinPaint,
+    );
+
+    // Joyful features: closed happy crescent eyes and big open smile
+    final facePaint = Paint()
+      ..color = const Color(0xFF221513)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+
+    // Eyes (happy upside-down arcs)
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(w * 0.44, h * 0.42), width: 8, height: 6),
+      math.pi,
+      math.pi,
+      false,
+      facePaint,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(w * 0.51, h * 0.42), width: 8, height: 6),
+      math.pi,
+      math.pi,
+      false,
+      facePaint,
+    );
+
+    // Big happy smile
+    final mouthPath = Path()
+      ..moveTo(w * 0.44, h * 0.46)
+      ..quadraticBezierTo(w * 0.48, h * 0.52, w * 0.52, h * 0.46)
+      ..close();
+    canvas.drawPath(mouthPath, Paint()..color = const Color(0xFF751C2B));
+
+    // Yellow hoodie body
+    final bodyPath = Path()
+      ..moveTo(w * 0.34, h * 0.88)
+      ..quadraticBezierTo(w * 0.36, h * 0.55, w * 0.47, h * 0.55)
+      ..quadraticBezierTo(w * 0.6, h * 0.55, w * 0.64, h * 0.88)
+      ..close();
+    canvas.drawPath(bodyPath, Paint()..color = VidyaTriColors.yellowAccent);
+
+    // Left arm down resting
+    canvas.drawLine(
+      Offset(w * 0.37, h * 0.62),
+      Offset(w * 0.33, h * 0.75),
+      Paint()
+        ..color = VidyaTriColors.yellowAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Right arm raised high in victory!
+    final raisedArm = Path()
+      ..moveTo(w * 0.58, h * 0.62)
+      ..quadraticBezierTo(w * 0.64, h * 0.45, w * 0.68, h * 0.35);
+    canvas.drawPath(
+      raisedArm,
+      Paint()
+        ..color = VidyaTriColors.yellowAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 12
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Raised fist
+    canvas.drawCircle(Offset(w * 0.69, h * 0.33), 7, skinPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 /// Sweeping golden-yellow contour lines on deep navy-black background
 class GoldenWaveMeshPainter extends CustomPainter {
   @override

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../login_screen.dart';
+import '../pages/otp_page.dart';
 import '../services/app_data.dart';
 import '../widgets/mockup_illustrations.dart';
 import 'screen1_welcome.dart';
 import 'screen2_role.dart';
+import 'screen4_signup.dart';
+import 'screen5_success.dart';
 
 class MockupPresentationPage extends StatefulWidget {
   const MockupPresentationPage({super.key});
@@ -15,6 +18,7 @@ class MockupPresentationPage extends StatefulWidget {
 class _MockupPresentationPageState extends State<MockupPresentationPage> {
   final PageController _mobilePageController = PageController();
   int _activePhoneIndex = 0; // For showcase highlight
+  int _phone3SubScreen = 0; // 0: Login, 1: Sign Up, 2: Success
   bool _forceMobileView = false;
 
   @override
@@ -50,7 +54,6 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
 
   /// 3-Phone Presentation Showcase on Deep Navy-Black with Golden Wave Contour Lines
   Widget _buildDesktopShowcase(BuildContext context, Size size) {
-    // Dynamic phone dimensions based on available viewport height and width
     final phoneHeight = (size.height * 0.76).clamp(520.0, 680.0);
     final phoneWidth = phoneHeight * 0.49;
 
@@ -172,12 +175,12 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
 
                   SizedBox(width: (size.width * 0.035).clamp(20.0, 48.0)),
 
-                  // PHONE 3: Log In
+                  // PHONE 3: Log In / Sign Up / Success
                   _buildShowcasePhone(
                     index: 2,
                     width: phoneWidth,
                     height: phoneHeight,
-                    child: const LoginScreen(isEmbedded: true),
+                    child: _buildPhone3Content(),
                   ),
                 ],
               ),
@@ -186,6 +189,44 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
         ],
       ),
     );
+  }
+
+  Widget _buildPhone3Content() {
+    switch (_phone3SubScreen) {
+      case 1:
+        return Screen4SignupView(
+          isEmbedded: true,
+          onBackPressed: () {
+            setState(() {
+              _phone3SubScreen = 0;
+            });
+          },
+          onAccountCreated: () {
+            setState(() {
+              _phone3SubScreen = 2;
+            });
+          },
+        );
+      case 2:
+        return Screen5SuccessView(
+          onContinue: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const OtpPage()),
+            );
+          },
+        );
+      case 0:
+      default:
+        return LoginScreen(
+          isEmbedded: true,
+          onSignUpTapped: () {
+            setState(() {
+              _phone3SubScreen = 1;
+            });
+          },
+        );
+    }
   }
 
   Widget _buildShowcasePhone({
@@ -250,6 +291,23 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
               // Screen 3: Log In
               LoginScreen(
                 onBackPressed: () => _advanceTo(1),
+                onSignUpTapped: () => _advanceTo(3),
+              ),
+
+              // Screen 4: Sign Up
+              Screen4SignupView(
+                onBackPressed: () => _advanceTo(2),
+                onAccountCreated: () => _advanceTo(4),
+              ),
+
+              // Screen 5: Account Created Successfully!
+              Screen5SuccessView(
+                onContinue: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const OtpPage()),
+                  );
+                },
               ),
             ],
           ),
