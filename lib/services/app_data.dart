@@ -223,12 +223,45 @@ class AppData {
       email: email,
       phoneNumber: phone,
     );
+
+    // Attempt backend registration (gracefully falls back to offline if unreachable)
+    final username = email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+    await ApiService.register(
+      fullName: name,
+      username: username.length >= 3 ? username : 'student_$phone',
+      password: password,
+      email: email,
+      phoneNumber: phone,
+      studentClass: student.studentClass,
+      medium: student.medium,
+    );
   }
 
   static Future<bool> authenticateUser({
     required String emailOrPhone,
     required String password,
   }) async {
+    // Try backend login first if reachable
+    final apiRes = await ApiService.login(
+      identifier: emailOrPhone,
+      password: password,
+    );
+    if (apiRes != null) {
+      _pendingAuthIdentifier = emailOrPhone.toLowerCase();
+      final profile = await ApiService.getProfile();
+      if (profile != null) {
+        updateStudent(
+          name: profile['full_name'] as String?,
+          email: profile['email'] as String?,
+          phoneNumber: profile['phone_number'] as String?,
+          studentClass: profile['student_class'] as int?,
+          medium: profile['medium'] as String?,
+        );
+      }
+      return true;
+    }
+
+    // Offline fallback authentication
     final users = await _loadUsers();
     if (users.isEmpty) {
       // Allow first-time offline demo login if no users registered yet

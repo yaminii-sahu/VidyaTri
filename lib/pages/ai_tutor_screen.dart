@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/learning_models.dart';
+import '../services/api_service.dart';
 import '../services/app_data.dart';
 import '../services/curriculum_data.dart';
 import '../theme/app_theme.dart';
@@ -36,15 +37,32 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     super.dispose();
   }
 
-  void _askDoubt() {
+  Future<void> _askDoubt() async {
     final query = _questionController.text.trim();
     if (query.isEmpty) return;
     _questionController.clear();
 
-    final reply = _generateTutorReply(query, AppData.student.medium);
     setState(() {
       _messages.add(_ChatMessage(isUser: true, text: query));
-      _messages.add(_ChatMessage(isUser: false, text: reply));
+    });
+
+    // Try backend AI Tutor first if authenticated/reachable
+    String? reply;
+    final lang = AppData.student.medium == 'Hindi' ? 'hi' : 'en';
+    final apiReply = await ApiService.askAiTutor(
+      question: query,
+      classNumber: AppData.student.studentClass,
+      language: lang,
+    );
+    if (apiReply != null && apiReply['answer'] != null) {
+      reply = apiReply['answer'] as String;
+    } else {
+      reply = _generateTutorReply(query, AppData.student.medium);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _messages.add(_ChatMessage(isUser: false, text: reply!));
     });
   }
 
