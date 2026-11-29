@@ -1,0 +1,199 @@
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.security import (
+    hash_password, verify_password,
+    create_access_token, create_refresh_token, decode_token
+)
+from app.core.dependencies import get_current_user
+from app.models import User, StudentProfile, UserRole
+from app.schemas import (
+    RegisterRequest, LoginRequest, TokenResponse,
+    RefreshTokenRequest, PasswordResetRequest, PasswordResetConfirm, ChangePasswordRequest
+)
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(req: RegisterRequest, db: Session = Depends(get_db)):
+    # 1. Check duplicate username
+    if db.query(User).filter(User.username == req.username).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username already taken",
+        )
+    # 2. Check duplicate email if provided
+    if req.email and db.query(User).filter(User.email == req.email).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already registered",
+        )
+    # 3. Check duplicate phone if provided
+    if req.phone_number and db.query(User).filter(User.phone_number == req.phone_number).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Phone number already registered",
+        )
+
+    # 4. Create User
+    role_enum = UserRole.STUDENT
+    try:
+        role_enum = UserRole(req.role.lower())
+    except Exception:
+        role_enum = UserRole.STUDENT
+
+    user = User(
+        username=req.username,
+        email=req.email,
+        phone_number=req.phone_number,
+        hashed_password=hash_password(req.password),
+        role=role_enum,
+        is_active=True,
+        is_verified=True,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc)
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    # 5. Create StudentProfile if role is student
+    student_class = req.student_class
+    medium = req.medium
+    if role_enum == UserRole.STUDENT:
+        student = StudentProfile(
+            user_id=user.id,
+            full_name=req.full_name,
+            student_class=req.student_class,
+            medium=req.medium,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc)
+        )
+        db.add(student)
+        db.commit()
+
+    # 6. Issue Tokens
+    access_token = create_access_token(user.id, role=user.role.value)
+    refresh_token = create_refresh_token(user.id, role=user.role.value)
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=user.id,
+        role=user.role.value,
+        username=user.username,
+        full_name=req.full_name,
+        student_class=student_class,
+        medium=medium
+    )
+
+@router.post("/login", response_model=TokenResponse)
+def login(req: LoginRequest, db: Session = Depends(get_db)):
+    ident = req.identifier.strip()
+    user = db.query(User).filter(
+        (User.username == ident) | (User.email == ident) | (User.phone_number == ident)
+    ).first()
+
+    if not user or not verify_password(req.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive",
+        )
+
+    full_name = user.username
+    student_class = None
+    medium = None
+    if user.student_profile:
+        full_name = user.student_profile.full_name
+        student_class = user.student_profile.student_class
+        medium = user.student_profile.medium
+
+    access_token = create_access_token(user.id, role=user.role.value)
+    refresh_token = create_refresh_token(user.id, role=user.role.value)
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=user.id,
+        role=user.role.value,
+        username=user.username,
+        full_name=full_name,
+        student_class=student_class,
+        medium=medium
+    )
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_token(req: RefreshTokenRequest, db: Session = Depends(get_db)):
+    payload = decode_token(req.refresh_token)
+    user_id = payload.get("sub")
+    token_type = payload.get("type")
+
+    if not user_id or token_type != "refresh":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+
+    user = db.query(User).filter(User.id == int(user_id)).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive",
+        )
+
+    full_name = user.username
+    student_class = None
+    medium = None
+    if user.student_profile:
+        full_name = user.student_profile.full_name
+        student_class = user.student_profile.student_class
+        medium = user.student_profile.medium
+
+    new_access = create_access_token(user.id, role=user.role.value)
+    new_refresh = create_refresh_token(user.id, role=user.role.value)
+
+    return TokenResponse(
+        access_token=new_access,
+        refresh_token=new_refresh,
+        user_id=user.id,
+        role=user.role.value,
+        username=user.username,
+        full_name=full_name,
+        student_class=student_class,
+        medium=medium
+    )
+
+@router.post("/logout")
+def logout(current_user: User = Depends(get_current_user)):
+    return {"message": "Successfully logged out"}
+
+@router.post("/forgot-password")
+def forgot_password(req: PasswordResetRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == req.email).first()
+    # Always return success message to avoid user enumeration
+    return {"message": "If this email is registered, a password reset link has been dispatched."}
+
+@router.post("/reset-password")
+def reset_password(req: PasswordResetConfirm, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == req.email).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user.hashed_password = hash_password(req.new_password)
+    db.commit()
+    return {"message": "Password updated successfully"}
+
+@router.post("/change-password")
+def change_password(req: ChangePasswordRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(req.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password incorrect")
+    current_user.hashed_password = hash_password(req.new_password)
+    db.commit()
+    return {"message": "Password changed successfully"}

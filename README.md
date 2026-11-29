@@ -29,25 +29,81 @@
 - **Local Persistence**: `shared_preferences`
 - **Connectivity Monitoring**: `internet_connection_checker_plus`
 - **Media**: `image_picker`
-- **Optional Cloud Backend**: Python / FastAPI (sync endpoint & LLM tutor extension ready)
+- **Backend**: Python 3.13 / FastAPI / SQLAlchemy / Pydantic v2 / Alembic
+- **Database**: PostgreSQL (Production) / SQLite (Local development)
+- **Authentication**: JWT Access & Refresh Tokens, bcrypt password hashing, Role-Based Access Control (Student, Parent, Teacher, Admin)
+- **API Documentation**: Interactive Swagger UI (`/docs`) & ReDoc (`/redoc`)
+
+---
+
+## Backend Quick Start
+
+The complete production-ready FastAPI backend is located under `backend/`.
+
+### 1. Setup & Environment
+```bash
+cd backend
+python -m venv venv
+# Windows:
+venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+### 2. Run Database Migrations
+```bash
+alembic upgrade head
+```
+
+### 3. Start Development Server
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+- Interactive API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+- Health Check: [http://localhost:8000/](http://localhost:8000/)
+
+### 4. Run Backend Tests
+```bash
+pytest -v
+```
 
 ---
 
 ## Folder Structure
 
 ```text
-vidyatri/
-├── lib/
-│   ├── main.dart                         # App entry, theming & 5-tab MainNavigation
-│   ├── splash_screen.dart                # Animated splash & session bootstrap
-│   ├── onboarding_screen.dart            # 3-step onboarding carousel
-│   ├── login_screen.dart                 # Email/phone login
-│   ├── signup_screen.dart                # Student registration
-│   ├── forgot_password_screen.dart       # Password reset flow
-│   ├── home_screen.dart                  # Dashboard, XP, streaks, daily quests
-│   ├── learn_screen.dart                 # Subject browser
-│   ├── chapter_screen.dart               # Chapter list & subject practice test
-│   ├── play_screen.dart                  # Quiz modes & AI Tutor launcher
+VidyaTri/
+├── backend/                              # Complete FastAPI Production Backend
+│   ├── app/
+│   │   ├── main.py                       # FastAPI application & lifespan seeding
+│   │   ├── core/                         # config, database, security, dependencies
+│   │   ├── models/                       # SQLAlchemy models (User, LMS, Gamification, Sync)
+│   │   ├── schemas/                      # Pydantic v2 request/response schemas
+│   │   ├── routers/                      # Modular API endpoints (auth, students, lms, quizzes, sync, ai)
+│   │   └── services/                     # Business logic (gamification ledger, sync, seed, AI tutor)
+│   ├── migrations/                       # Alembic database migrations
+│   ├── tests/                            # Pytest end-to-end API test suite
+│   ├── requirements.txt                  # Python dependencies
+│   └── README.md                         # Backend detailed documentation
+├── vidyatri/
+│   ├── lib/
+│   │   ├── main.dart                     # App entry, theming & 5-tab MainNavigation
+│   │   ├── splash_screen.dart            # Animated splash & session bootstrap
+│   │   ├── onboarding_screen.dart        # 3-step onboarding carousel
+│   │   ├── login_screen.dart             # Email/phone login
+│   │   ├── signup_screen.dart            # Student registration
+│   │   ├── forgot_password_screen.dart   # Password reset flow
+│   │   ├── home_screen.dart              # Dashboard, XP, streaks, daily quests
+│   │   ├── learn_screen.dart             # Subject browser
+│   │   ├── chapter_screen.dart           # Chapter list & subject practice test
+│   │   ├── play_screen.dart              # Quiz modes & AI Tutor launcher
+│   │   ├── services/
+│   │   │   ├── api_service.dart          # Backend integration service (JWT, sync, offline fallback)
+│   │   │   ├── app_data.dart             # Offline reactive state & conflict resolution
+│   │   │   └── curriculum_data.dart      # Bilingual offline curriculum data
 │   ├── rewards_screen.dart               # Badges, reward shop, leaderboard & stats
 │   ├── profile_screen.dart               # Profile, sync status, settings & logout
 │   ├── models/
