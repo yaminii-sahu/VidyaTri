@@ -168,10 +168,16 @@ void main() {
       await tester.pumpWidget(
         const VidyaTri(initialScreen: OnboardingScreen()),
       );
-      expect(find.text('Learn Anywhere, Even Offline'), findsOneWidget);
-      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      expect(find.text('Gamified Learning & Streaks'), findsOneWidget);
+      expect(find.text("Let's Get Started"), findsWidgets);
+
+      await tester.tap(find.text("Let's Get Started").first);
+      await tester.pumpAndSettle();
+      expect(find.text("I'm a Student"), findsWidgets);
+
+      await tester.tap(find.text("I'm a Student").first);
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsWidgets);
     });
 
     testWidgets('MainNavigation switches between all 5 tabs',

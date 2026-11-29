@@ -15,7 +15,14 @@ import 'signup_screen.dart';
 /// - White outlined pill button with Google logo: "Continue with Google"
 /// - Bottom: "Don't have an account? Sign Up" in indigo/blue
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final bool isEmbedded;
+  final VoidCallback? onBackPressed;
+
+  const LoginScreen({
+    super.key,
+    this.isEmbedded = false,
+    this.onBackPressed,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -31,7 +38,6 @@ class _LoginScreenState extends State<LoginScreen> {
   // Exact Brand Mockup Palette
   static const Color primaryNavy = Color(0xFF12194A);
   static const Color primaryYellow = Color(0xFFFFC107);
-  static const Color accentYellowLight = Color(0xFFFFF3CD);
   static const Color linkBlue = Color(0xFF3B5998);
   static const Color textSecondary = Color(0xFF6C727F);
   static const Color fieldBorder = Color(0xFFD6DAE5);
@@ -171,7 +177,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: SingleChildScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.isEmbedded ? 18 : 24,
+                    vertical: widget.isEmbedded ? 12 : 16,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -187,13 +196,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             size: 24,
                           ),
                           onPressed: () {
-                            if (Navigator.canPop(context)) {
+                            if (widget.onBackPressed != null) {
+                              widget.onBackPressed!();
+                            } else if (Navigator.canPop(context)) {
                               Navigator.pop(context);
                             }
                           },
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      SizedBox(height: widget.isEmbedded ? 12 : 20),
 
                       // Heading "Hi there! 👋"
                       Row(
@@ -468,7 +479,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
                                 width: 20,
                                 height: 20,
-                                errorBuilder: (_, __, ___) => const Icon(
+                                errorBuilder: (context, error, stackTrace) => const Icon(
                                   Icons.g_mobiledata_rounded,
                                   color: Colors.redAccent,
                                   size: 24,
