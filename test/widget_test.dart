@@ -238,12 +238,12 @@ void main() {
       expect(find.text('Quiz Complete!'), findsOneWidget);
     });
 
-    testWidgets('GoogleSignInPage renders OAuth 2.0 controls',
+    testWidgets('GoogleSignInPage renders Firebase Google Sign-In controls',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const VidyaTri(initialScreen: GoogleSignInPage()),
       );
-      expect(find.text('Google OAuth 2.0 Sign-In'), findsOneWidget);
+      expect(find.text('Firebase Google Sign-In'), findsOneWidget);
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Switch Google Account'), findsOneWidget);
     });

@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # Google OAuth 2.0
     GOOGLE_CLIENT_IDS: List[str] = []
 
+    # Firebase Authentication
+    FIREBASE_PROJECT_ID: str = ""
+    FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
+
     @field_validator("GOOGLE_CLIENT_IDS", mode="before")
     def assemble_google_client_ids(cls, v: Union[str, List[str]]) -> List[str]:
         if isinstance(v, str):

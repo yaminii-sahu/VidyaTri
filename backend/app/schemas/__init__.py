@@ -37,6 +37,11 @@ class GoogleAuthRequest(BaseModel):
     student_class: int = Field(default=6, ge=1, le=12)
     medium: str = Field(default="English")
 
+class FirebaseAuthRequest(BaseModel):
+    id_token: str = Field(..., min_length=10, description="Firebase Auth ID Token")
+    student_class: int = Field(default=6, ge=1, le=12)
+    medium: str = Field(default="English")
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 

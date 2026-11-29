@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/learning_models.dart';
 import '../models/student.dart';
 import 'api_service.dart';
 import 'curriculum_data.dart';
+import 'firebase_auth_service.dart';
 
 enum SyncStatus { synced, syncing, offline, pending }
 
@@ -138,8 +138,20 @@ class AppData {
       } catch (_) {}
     }
 
-    // Initialize ApiService and trigger auto-sync if pending items exist
+    // Initialize ApiService and restore Firebase session if needed
     await ApiService.initialize();
+    if (_isLoggedIn && !ApiService.hasSession) {
+      try {
+        final fbSession = await FirebaseAuthService.restoreSession();
+        if (fbSession != null) {
+          await ApiService.firebaseLogin(
+            idToken: fbSession.idToken,
+            studentClass: student.studentClass,
+            medium: student.medium,
+          );
+        }
+      } catch (_) {}
+    }
     if (pendingSyncNotifier.value.isNotEmpty) {
       syncPendingOperations();
     }
@@ -225,23 +237,81 @@ class AppData {
       phoneNumber: phone,
     );
 
-    // Attempt backend registration (gracefully falls back to offline if unreachable)
-    final username = email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
-    await ApiService.register(
-      fullName: name,
-      username: username.length >= 3 ? username : 'student_$phone',
-      password: password,
-      email: email,
-      phoneNumber: phone,
-      studentClass: student.studentClass,
-      medium: student.medium,
-    );
+    // Attempt Firebase Auth registration if configured, then sync with VidyaTri backend
+    bool syncedWithFirebase = false;
+    if (FirebaseAuthService.isInitialized) {
+      try {
+        final fbResult = await FirebaseAuthService.registerWithEmailPassword(
+          email: email,
+          password: password,
+          displayName: name,
+        );
+        if (fbResult != null) {
+          final apiRes = await ApiService.firebaseLogin(
+            idToken: fbResult.idToken,
+            studentClass: student.studentClass,
+            medium: student.medium,
+          );
+          syncedWithFirebase = apiRes['success'] == true;
+        }
+      } catch (_) {}
+    }
+
+    if (!syncedWithFirebase) {
+      // Attempt backend registration (gracefully falls back to offline if unreachable)
+      final username = email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+      await ApiService.register(
+        fullName: name,
+        username: username.length >= 3 ? username : 'student_$phone',
+        password: password,
+        email: email,
+        phoneNumber: phone,
+        studentClass: student.studentClass,
+        medium: student.medium,
+      );
+    }
   }
 
   static Future<bool> authenticateUser({
     required String emailOrPhone,
     required String password,
   }) async {
+    // Try Firebase Email/Password authentication first when configured
+    if (FirebaseAuthService.isInitialized && emailOrPhone.contains('@')) {
+      try {
+        final fbResult = await FirebaseAuthService.signInWithEmailPassword(
+          email: emailOrPhone,
+          password: password,
+        );
+        if (fbResult != null) {
+          _pendingAuthIdentifier = emailOrPhone.toLowerCase();
+          final apiRes = await ApiService.firebaseLogin(
+            idToken: fbResult.idToken,
+            studentClass: student.studentClass,
+            medium: student.medium,
+          );
+          if (apiRes['success'] == true) {
+            final data = apiRes['data'] as Map<String, dynamic>;
+            updateStudent(
+              name: (data['full_name'] as String?) ??
+                  fbResult.user.displayName,
+              email: fbResult.user.email,
+              studentClass: data['student_class'] as int?,
+              medium: data['medium'] as String?,
+            );
+          } else {
+            updateStudent(
+              name: fbResult.user.displayName,
+              email: fbResult.user.email,
+            );
+          }
+          return true;
+        }
+      } catch (_) {
+        // Fall back to VidyaTri backend / offline login for existing local accounts
+      }
+    }
+
     // Try backend login first if reachable
     final apiRes = await ApiService.login(
       identifier: emailOrPhone,
@@ -321,9 +391,7 @@ class AppData {
     _activeOtp = null;
     _pendingAuthIdentifier = null;
     await ApiService.clearTokens();
-    try {
-      await GoogleSignIn().signOut();
-    } catch (_) {}
+    await FirebaseAuthService.signOut();
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs!.setBool(_kLoggedInKey, false);
   }

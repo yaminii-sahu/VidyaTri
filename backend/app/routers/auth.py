@@ -7,6 +7,12 @@ from google.oauth2 import id_token as google_id_token
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.firebase import (
+    FirebaseNotConfiguredError,
+    FirebaseTokenError,
+    find_or_create_user_from_firebase_claims,
+    verify_firebase_id_token,
+)
 from app.core.limiter import limiter
 from app.core.security import (
     hash_password, verify_password,
@@ -15,7 +21,7 @@ from app.core.security import (
 from app.core.dependencies import get_current_user
 from app.models import User, StudentProfile, UserRole
 from app.schemas import (
-    RegisterRequest, LoginRequest, TokenResponse, GoogleAuthRequest,
+    RegisterRequest, LoginRequest, TokenResponse, GoogleAuthRequest, FirebaseAuthRequest,
     RefreshTokenRequest, PasswordResetRequest, PasswordResetConfirm, ChangePasswordRequest
 )
 
@@ -221,6 +227,57 @@ def google_login(request: Request, req: GoogleAuthRequest, db: Session = Depends
         db.add(student)
         db.commit()
         db.refresh(user)
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive",
+        )
+
+    full_name = user.username
+    student_class = None
+    medium = None
+    if user.student_profile:
+        full_name = user.student_profile.full_name
+        student_class = user.student_profile.student_class
+        medium = user.student_profile.medium
+
+    access_token = create_access_token(user.id, role=user.role.value)
+    refresh_token = create_refresh_token(user.id, role=user.role.value)
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=user.id,
+        role=user.role.value,
+        username=user.username,
+        full_name=full_name,
+        student_class=student_class,
+        medium=medium,
+    )
+
+@router.post("/firebase", response_model=TokenResponse)
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def firebase_auth(request: Request, req: FirebaseAuthRequest, db: Session = Depends(get_db)):
+    try:
+        claims = verify_firebase_id_token(req.id_token)
+    except FirebaseNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except FirebaseTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+
+    user = find_or_create_user_from_firebase_claims(
+        db,
+        claims,
+        student_class=req.student_class,
+        medium=req.medium,
+    )
 
     if not user.is_active:
         raise HTTPException(

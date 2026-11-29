@@ -215,6 +215,36 @@ RATE_LIMIT_DEFAULT="120/minute"
 
 ---
 
+## Firebase Authentication Setup (Google Sign-In & Email/Password)
+
+VidyaTri uses **Firebase Authentication** (`firebase_core`, `firebase_auth`, `google_sign_in`) on Flutter and **`firebase-admin`** on FastAPI (`POST /api/v1/auth/firebase`), while keeping **PostgreSQL / SQLite** as the primary educational database.
+
+1. **Firebase Console**:
+   - Create/select your Firebase project and enable **Email/Password** and **Google** under **Authentication → Sign-in method**.
+   - Under **Authentication → Settings → Authorized domains**, ensure `localhost` and your production domain (e.g. `*.vercel.app`) are listed.
+2. **Android**:
+   - Register package `com.example.vidyatri` with your debug/release SHA-1 & SHA-256 fingerprints and place `google-services.json` in `vidyatri/android/app/` (never commit credentials if private).
+3. **Web**:
+   - Build or run with `--dart-define` Firebase Web config:
+     ```bash
+     flutter run -d chrome \
+       --dart-define=FIREBASE_API_KEY="your-api-key" \
+       --dart-define=FIREBASE_APP_ID="1:...:web:..." \
+       --dart-define=FIREBASE_MESSAGING_SENDER_ID="..." \
+       --dart-define=FIREBASE_PROJECT_ID="your-project-id" \
+       --dart-define=FIREBASE_AUTH_DOMAIN="your-project-id.firebaseapp.com"
+     ```
+4. **FastAPI Backend (`backend/.env`)**:
+   ```env
+   FIREBASE_PROJECT_ID="your-project-id"
+   FIREBASE_CREDENTIALS_PATH="path/to/firebase-service-account.json"
+   # Or provide raw JSON string for cloud deployments:
+   # FIREBASE_CREDENTIALS_JSON='{"type":"service_account",...}'
+   ```
+   > Never commit `firebase-service-account.json` or `.env` files.
+
+---
+
 ## Screenshots
 
 > Add app screenshots here (Home Dashboard, Learn & Chapters, Quiz Engine, Rewards & Leaderboard, Hindi Medium, Dark Mode).

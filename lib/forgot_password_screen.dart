@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'services/firebase_auth_service.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -24,7 +25,7 @@ class _ForgotPasswordScreenState
     ).hasMatch(value);
   }
 
-  void sendResetLink() {
+  Future<void> sendResetLink() async {
     final email = emailController.text.trim();
 
     if (email.isEmpty) {
@@ -37,8 +38,17 @@ class _ForgotPasswordScreenState
       return;
     }
 
-    // Temporary frontend behaviour.
-    // Later this will connect to Firebase Authentication.
+    if (FirebaseAuthService.isInitialized) {
+      try {
+        await FirebaseAuthService.sendPasswordResetEmail(email);
+      } catch (e) {
+        if (!mounted) return;
+        _showMessage(FirebaseAuthService.mapAuthError(e));
+        return;
+      }
+    }
+
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) {

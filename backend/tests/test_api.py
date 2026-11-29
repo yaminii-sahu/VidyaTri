@@ -366,3 +366,114 @@ def test_rate_limiting_enforcement(client, student_auth_headers, monkeypatch):
     assert blocked_ai.status_code == 429
     assert blocked_ai.json()["error"] == "rate_limit_exceeded"
 
+
+def test_firebase_authentication(client, monkeypatch):
+    from firebase_admin import auth as fb_auth
+    from app.core import firebase as fb_core
+    from app.core.config import settings
+    from app.core.limiter import limiter
+
+    limiter.reset()
+
+    # 1. Unconfigured Firebase Admin -> 503
+    monkeypatch.setattr(fb_core, "is_firebase_configured", lambda: False)
+    monkeypatch.setattr(
+        fb_core,
+        "get_firebase_app",
+        lambda: (_ for _ in ()).throw(fb_core.FirebaseNotConfiguredError("Not configured")),
+    )
+    unconf_res = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "dummy_firebase_token_12345"},
+    )
+    assert unconf_res.status_code == 503
+
+    # Configure mock Firebase app + project ID
+    class MockApp:
+        project_id = "vidyatri-test-project"
+
+    monkeypatch.setattr(fb_core, "is_firebase_configured", lambda: True)
+    monkeypatch.setattr(fb_core, "get_firebase_app", lambda: MockApp())
+    monkeypatch.setattr(settings, "FIREBASE_PROJECT_ID", "vidyatri-test-project")
+
+    # 2. Expired Firebase ID token -> 401
+    def mock_expired(token, app=None, check_revoked=True):
+        raise fb_auth.ExpiredIdTokenError("Token expired", cause=None)
+
+    monkeypatch.setattr(fb_auth, "verify_id_token", mock_expired)
+    exp_res = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "expired_firebase_token_12345"},
+    )
+    assert exp_res.status_code == 401
+
+    # 3. Revoked Firebase ID token -> 401
+    def mock_revoked(token, app=None, check_revoked=True):
+        raise fb_auth.RevokedIdTokenError("Token revoked")
+
+    monkeypatch.setattr(fb_auth, "verify_id_token", mock_revoked)
+    rev_res = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "revoked_firebase_token_12345"},
+    )
+    assert rev_res.status_code == 401
+
+    # 4. Project mismatch -> 401
+    def mock_wrong_project(token, app=None, check_revoked=True):
+        return {
+            "uid": "fb-uid-123",
+            "aud": "other-project",
+            "iss": "https://securetoken.google.com/other-project",
+            "email": "fb.student@example.com",
+            "email_verified": True,
+            "name": "Firebase Student",
+        }
+
+    monkeypatch.setattr(fb_auth, "verify_id_token", mock_wrong_project)
+    mismatch_res = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "wrong_project_token_12345"},
+    )
+    assert mismatch_res.status_code == 401
+
+    # 5. Valid Firebase ID token -> creates PostgreSQL/SQLite student & returns VidyaTri JWT
+    def mock_valid_firebase(token, app=None, check_revoked=True):
+        return {
+            "uid": "fb-uid-valid-001",
+            "aud": "vidyatri-test-project",
+            "iss": "https://securetoken.google.com/vidyatri-test-project",
+            "email": "yamini.firebase@example.com",
+            "email_verified": True,
+            "name": "Yamini Firebase",
+            "picture": "https://example.com/fb-avatar.png",
+        }
+
+    monkeypatch.setattr(fb_auth, "verify_id_token", mock_valid_firebase)
+    ok_res = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "valid_firebase_token_12345", "student_class": 11, "medium": "English"},
+    )
+    assert ok_res.status_code == 200
+    tok = ok_res.json()
+    assert "access_token" in tok
+    assert tok["full_name"] == "Yamini Firebase"
+    assert tok["student_class"] == 11
+    user_id_1 = tok["user_id"]
+
+    # 6. Re-authenticating retrieves the same existing user
+    ok_res_2 = client.post(
+        "/api/v1/auth/firebase",
+        json={"id_token": "valid_firebase_token_67890"},
+    )
+    assert ok_res_2.status_code == 200
+    assert ok_res_2.json()["user_id"] == user_id_1
+
+    # 7. Direct Firebase ID token works as Bearer token on protected endpoints
+    me_res = client.get(
+        "/api/v1/students/me",
+        headers={"Authorization": "Bearer valid_firebase_token_direct"},
+    )
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "yamini.firebase@example.com"
+
+

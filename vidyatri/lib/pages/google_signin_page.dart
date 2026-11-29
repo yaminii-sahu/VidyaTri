@@ -1,13 +1,13 @@
-import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../main.dart';
 import '../services/api_service.dart';
 import '../services/app_data.dart';
+import '../services/firebase_auth_service.dart';
 import '../widgets/google_logo.dart';
 
-/// Production Google OAuth 2.0 Sign-In Page using official google_sign_in plugin
-/// and FastAPI backend ID token verification (/api/v1/auth/google).
+/// Production Google Sign-In Page powered by Firebase Authentication
+/// and FastAPI Firebase Admin SDK token verification (/api/v1/auth/firebase).
 class GoogleSignInPage extends StatefulWidget {
   const GoogleSignInPage({super.key});
 
@@ -16,35 +16,18 @@ class GoogleSignInPage extends StatefulWidget {
 }
 
 class _GoogleSignInPageState extends State<GoogleSignInPage> {
-  static const String _webClientId = String.fromEnvironment(
-    'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '',
-  );
-  static const String _serverClientId = String.fromEnvironment(
-    'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue: '',
-  );
-
   static const Color _navy = Color(0xFF10213C);
   static const Color _googleBlue = Color(0xFF1A73E8);
   static const Color _yellow = Color(0xFFFFB21A);
 
   bool _isSigningIn = false;
   String? _errorMessage;
-  GoogleSignInAccount? _currentGoogleUser;
-
-  late final GoogleSignIn _googleSignIn;
+  User? _currentFirebaseUser;
 
   @override
   void initState() {
     super.initState();
-    _googleSignIn = GoogleSignIn(
-      scopes: const ['email', 'profile', 'openid'],
-      clientId: kIsWeb && _webClientId.isNotEmpty ? _webClientId : null,
-      serverClientId:
-          !kIsWeb && _serverClientId.isNotEmpty ? _serverClientId : null,
-    );
-    _currentGoogleUser = _googleSignIn.currentUser;
+    _currentFirebaseUser = FirebaseAuthService.currentUser;
   }
 
   Future<void> _signInWithGoogle({bool switchAccount = false}) async {
@@ -55,12 +38,12 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
 
     try {
       if (switchAccount) {
-        await _googleSignIn.signOut();
+        await FirebaseAuthService.signOut();
       }
 
-      final GoogleSignInAccount? account = await _googleSignIn.signIn();
-      if (account == null) {
-        // User cancelled the Google sign-in dialog
+      final FirebaseAuthResult? fbResult =
+          await FirebaseAuthService.signInWithGoogle();
+      if (fbResult == null) {
         if (!mounted) return;
         setState(() {
           _isSigningIn = false;
@@ -70,25 +53,12 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
       }
 
       setState(() {
-        _currentGoogleUser = account;
+        _currentFirebaseUser = fbResult.user;
       });
 
-      final GoogleSignInAuthentication auth = await account.authentication;
-      final String? idToken = auth.idToken;
-
-      if (idToken == null || idToken.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _isSigningIn = false;
-          _errorMessage =
-              'Google did not return an ID token. Ensure GOOGLE_WEB_CLIENT_ID / GOOGLE_SERVER_CLIENT_ID and OAuth consent screen are configured.';
-        });
-        return;
-      }
-
-      // Verify Google ID token on VidyaTri FastAPI backend
-      final result = await ApiService.googleLogin(
-        idToken: idToken,
+      // Verify Firebase ID token on VidyaTri FastAPI backend
+      final result = await ApiService.firebaseLogin(
+        idToken: fbResult.idToken,
         studentClass: AppData.student.studentClass,
         medium: AppData.student.medium,
       );
@@ -99,15 +69,19 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
         setState(() {
           _isSigningIn = false;
           _errorMessage =
-              result['error'] as String? ?? 'Backend Google verification failed.';
+              result['error'] as String? ??
+              'Backend Firebase verification failed.';
         });
         return;
       }
 
       final data = result['data'] as Map<String, dynamic>;
       AppData.updateStudent(
-        name: (data['full_name'] as String?) ?? account.displayName ?? 'Student',
-        email: account.email,
+        name:
+            (data['full_name'] as String?) ??
+            fbResult.user.displayName ??
+            'Student',
+        email: fbResult.user.email ?? '',
         studentClass: data['student_class'] as int?,
         medium: data['medium'] as String?,
       );
@@ -123,8 +97,7 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
       if (!mounted) return;
       setState(() {
         _isSigningIn = false;
-        _errorMessage =
-            'Google Sign-In error: $e\n\nVerify Google Cloud OAuth Client IDs are configured for this platform.';
+        _errorMessage = FirebaseAuthService.mapAuthError(e);
       });
     }
   }
@@ -170,7 +143,7 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Google OAuth 2.0 Sign-In',
+                          'Firebase Google Sign-In',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -202,7 +175,7 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
                   ),
                   const SizedBox(height: 22),
 
-                  if (_currentGoogleUser != null) ...[
+                  if (_currentFirebaseUser != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -215,8 +188,9 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
                           CircleAvatar(
                             backgroundColor: _googleBlue.withValues(alpha: 0.14),
                             child: Text(
-                              (_currentGoogleUser!.displayName ??
-                                      _currentGoogleUser!.email)[0]
+                              (_currentFirebaseUser!.displayName ??
+                                      _currentFirebaseUser!.email ??
+                                      'G')[0]
                                   .toUpperCase(),
                               style: const TextStyle(
                                 color: _googleBlue,
@@ -230,14 +204,15 @@ class _GoogleSignInPageState extends State<GoogleSignInPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _currentGoogleUser!.displayName ?? 'Google User',
+                                  _currentFirebaseUser!.displayName ??
+                                      'Google User',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: _navy,
                                   ),
                                 ),
                                 Text(
-                                  _currentGoogleUser!.email,
+                                  _currentFirebaseUser!.email ?? '',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF777986),

@@ -12,13 +12,15 @@ import 'rewards_screen.dart';
 import 'services/app_data.dart';
 import 'services/app_strings.dart';
 import 'services/curriculum_data.dart';
+import 'services/firebase_auth_service.dart';
 import 'splash_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/connectivity_banner.dart';
 import 'widgets/responsive_layout.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FirebaseAuthService.initializeIfConfigured();
   runApp(const VidyaTri());
 }
 

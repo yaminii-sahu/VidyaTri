@@ -49,6 +49,8 @@ class ApiService {
   static bool _isInitialized = false;
   static Timer? _healthPollTimer;
 
+  static bool get hasSession => _accessToken != null && _accessToken!.isNotEmpty;
+
   static String get baseUrl => _baseUrl;
   static String? get refreshToken => _refreshToken;
   static String? get accessToken => _accessToken;
@@ -261,9 +263,40 @@ class ApiService {
     required String idToken,
     int studentClass = 6,
     String medium = 'English',
+  }) {
+    return _postIdTokenAuth(
+      '/api/v1/auth/google',
+      idToken: idToken,
+      studentClass: studentClass,
+      medium: medium,
+      failureLabel: 'Google authentication failed',
+    );
+  }
+
+  /// Verifies Firebase Auth ID token on FastAPI backend and issues VidyaTri JWT session.
+  static Future<Map<String, dynamic>> firebaseLogin({
+    required String idToken,
+    int studentClass = 6,
+    String medium = 'English',
+  }) {
+    return _postIdTokenAuth(
+      '/api/v1/auth/firebase',
+      idToken: idToken,
+      studentClass: studentClass,
+      medium: medium,
+      failureLabel: 'Firebase authentication failed',
+    );
+  }
+
+  static Future<Map<String, dynamic>> _postIdTokenAuth(
+    String endpointPath, {
+    required String idToken,
+    required int studentClass,
+    required String medium,
+    required String failureLabel,
   }) async {
     final res = await _retryRequest(() {
-      final uri = Uri.parse('$_baseUrl/api/v1/auth/google');
+      final uri = Uri.parse('$_baseUrl$endpointPath');
       return http.post(
         uri,
         headers: _headers(requiresAuth: false),
@@ -297,7 +330,7 @@ class ApiService {
     return {
       'success': false,
       'status': res.statusCode,
-      'error': body['detail'] ?? 'Google authentication failed (${res.statusCode})',
+      'error': body['detail'] ?? '$failureLabel (${res.statusCode})',
     };
   }
 
