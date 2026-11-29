@@ -7,6 +7,7 @@ import 'services/app_data.dart';
 import 'services/app_strings.dart';
 import 'services/curriculum_data.dart';
 import 'theme/app_theme.dart';
+import 'widgets/responsive_layout.dart';
 
 class PlayScreen extends StatelessWidget {
   const PlayScreen({super.key});
@@ -53,72 +54,143 @@ class PlayScreen extends StatelessWidget {
                 Text(AppStrings.t('learn_through_quizzes', medium)),
                 const SizedBox(height: 24),
                 Expanded(
-                  child: ListView(
-                    children: [
-                      _GameCard(
-                        title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
-                        description: isHi
-                            ? '5 प्रश्नों का उत्तर दें'
-                            : 'Answer 5 questions',
-                        icon: Icons.quiz,
-                        xp: '+30 XP',
-                        color: AppColor.primaryPurple,
-                        onTap: () => _launchQuiz(
-                          context,
-                          title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
-                          subjectName: isHi ? 'मिश्रित' : 'Mixed',
-                          count: 5,
-                        ),
-                      ),
-                      _GameCard(
-                        title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
-                        description: isHi
-                            ? 'आज का विशेष ज्ञान परीक्षण'
-                            : 'Today’s special knowledge challenge',
-                        icon: Icons.flag,
-                        xp: '+50 XP',
-                        color: AppColor.mint,
-                        onTap: () => _launchQuiz(
-                          context,
-                          title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
-                          subjectName: isHi ? 'दैनिक' : 'Daily',
-                          count: 4,
-                        ),
-                      ),
-                      _GameCard(
-                        title: isHi ? 'बॉस बैटल' : 'Boss Battle',
-                        description: isHi
-                            ? 'सभी विषयों की कठिन चुनौती'
-                            : 'Take on an all-subject mastery test',
-                        icon: Icons.shield,
-                        xp: '+100 XP',
-                        color: AppColor.accentYellow,
-                        onTap: () => _launchQuiz(
-                          context,
-                          title: isHi ? 'बॉस बैटल' : 'Boss Battle',
-                          subjectName: isHi ? 'सभी विषय' : 'All Subjects',
-                          count: CurriculumData.getAllQuestions().length,
-                        ),
-                      ),
-                      _GameCard(
-                        title: isHi ? 'AI शंका समाधान' : 'AI Doubt Solver',
-                        description: isHi
-                            ? 'अपने प्रश्न पूछें और अभ्यास क्विज़ बनाएं'
-                            : 'Ask doubts & generate practice quizzes',
-                        icon: Icons.smart_toy,
-                        xp: isHi ? 'AI ट्यूटर' : 'AI Tutor',
-                        color: AppColor.success,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const AiTutorScreen(),
+                  child: ResponsiveLayout.isCompact(context)
+                      ? ListView(
+                          children: [
+                            _GameCard(
+                              title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
+                              description: isHi
+                                  ? '5 प्रश्नों का उत्तर दें'
+                                  : 'Answer 5 questions',
+                              icon: Icons.quiz,
+                              xp: '+30 XP',
+                              color: AppColor.primaryPurple,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
+                                subjectName: isHi ? 'मिश्रित' : 'Mixed',
+                                count: 5,
+                              ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                            _GameCard(
+                              title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
+                              description: isHi
+                                  ? 'आज का विशेष ज्ञान परीक्षण'
+                                  : 'Today’s special knowledge challenge',
+                              icon: Icons.flag,
+                              xp: '+50 XP',
+                              color: AppColor.mint,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
+                                subjectName: isHi ? 'दैनिक' : 'Daily',
+                                count: 4,
+                              ),
+                            ),
+                            _GameCard(
+                              title: isHi ? 'बॉस बैटल' : 'Boss Battle',
+                              description: isHi
+                                  ? 'सभी विषयों की कठिन चुनौती'
+                                  : 'Take on an all-subject mastery test',
+                              icon: Icons.shield,
+                              xp: '+100 XP',
+                              color: AppColor.accentYellow,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'बॉस बैटल' : 'Boss Battle',
+                                subjectName: isHi ? 'सभी विषय' : 'All Subjects',
+                                count: CurriculumData.getAllQuestions().length,
+                              ),
+                            ),
+                            _GameCard(
+                              title: isHi ? 'AI शंका समाधान' : 'AI Doubt Solver',
+                              description: isHi
+                                  ? 'अपने प्रश्न पूछें और अभ्यास क्विज़ बनाएं'
+                                  : 'Ask doubts & generate practice quizzes',
+                              icon: Icons.smart_toy,
+                              xp: isHi ? 'AI ट्यूटर' : 'AI Tutor',
+                              color: AppColor.success,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const AiTutorScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        )
+                      : GridView.count(
+                          crossAxisCount: ResponsiveLayout.isExpanded(context) ? 3 : 2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          childAspectRatio: 1.8,
+                          children: [
+                            _GameCard(
+                              title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
+                              description: isHi
+                                  ? '5 प्रश्नों का उत्तर दें'
+                                  : 'Answer 5 questions',
+                              icon: Icons.quiz,
+                              xp: '+30 XP',
+                              color: AppColor.primaryPurple,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'त्वरित क्विज़' : 'Quick Quiz',
+                                subjectName: isHi ? 'मिश्रित' : 'Mixed',
+                                count: 5,
+                              ),
+                            ),
+                            _GameCard(
+                              title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
+                              description: isHi
+                                  ? 'आज का विशेष ज्ञान परीक्षण'
+                                  : 'Today’s special knowledge challenge',
+                              icon: Icons.flag,
+                              xp: '+50 XP',
+                              color: AppColor.mint,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'दैनिक चुनौती' : 'Daily Challenge',
+                                subjectName: isHi ? 'दैनिक' : 'Daily',
+                                count: 4,
+                              ),
+                            ),
+                            _GameCard(
+                              title: isHi ? 'बॉस बैटल' : 'Boss Battle',
+                              description: isHi
+                                  ? 'सभी विषयों की कठिन चुनौती'
+                                  : 'Take on an all-subject mastery test',
+                              icon: Icons.shield,
+                              xp: '+100 XP',
+                              color: AppColor.accentYellow,
+                              onTap: () => _launchQuiz(
+                                context,
+                                title: isHi ? 'बॉस बैटल' : 'Boss Battle',
+                                subjectName: isHi ? 'सभी विषय' : 'All Subjects',
+                                count: CurriculumData.getAllQuestions().length,
+                              ),
+                            ),
+                            _GameCard(
+                              title: isHi ? 'AI शंका समाधान' : 'AI Doubt Solver',
+                              description: isHi
+                                  ? 'अपने प्रश्न पूछें और अभ्यास क्विज़ बनाएं'
+                                  : 'Ask doubts & generate practice quizzes',
+                              icon: Icons.smart_toy,
+                              xp: isHi ? 'AI ट्यूटर' : 'AI Tutor',
+                              color: AppColor.success,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const AiTutorScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                 ),
               ],
             ),

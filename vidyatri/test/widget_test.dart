@@ -179,19 +179,19 @@ void main() {
 
       expect(find.text('Daily Quests'), findsOneWidget);
 
-      await tester.tap(find.text('Learn'));
+      await tester.tap(find.text('Learn'), warnIfMissed: false);
       await tester.pump();
       expect(find.text('Mathematics'), findsWidgets);
 
-      await tester.tap(find.text('Play'));
+      await tester.tap(find.text('Play'), warnIfMissed: false);
       await tester.pump();
       expect(find.text('Quick Quiz'), findsOneWidget);
 
-      await tester.tap(find.text('Rewards'));
+      await tester.tap(find.text('Rewards'), warnIfMissed: false);
       await tester.pump();
       expect(find.text('Reward Shop'), findsOneWidget);
 
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.text('Profile'), warnIfMissed: false);
       await tester.pump();
       expect(find.text('Edit Profile'), findsOneWidget);
     });
