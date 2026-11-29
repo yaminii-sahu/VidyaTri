@@ -165,6 +165,56 @@ VidyaTri/
 
 ---
 
+## Google OAuth 2.0 Setup
+
+VidyaTri uses `google_sign_in` on Flutter and `google-auth` (`POST /api/v1/auth/google`) on FastAPI for cryptographic ID token verification.
+
+1. **Google Cloud Console**:
+   - Create or select a Google Cloud project.
+   - Configure **OAuth consent screen** (External/Internal), add scopes (`email`, `profile`, `openid`), and add your production domain (e.g., `vidyatri.vercel.app`) to **Authorized domains**.
+2. **Web OAuth Client ID**:
+   - Create an **OAuth client ID → Web application**.
+   - Add **Authorized JavaScript origins**: `http://localhost:8080`, `https://vidyatri.vercel.app`.
+   - Set the Client ID in `vidyatri/web/index.html` (`<meta name="google-signin-client_id" content="YOUR_WEB_CLIENT_ID.apps.googleusercontent.com">`) or pass `--dart-define=GOOGLE_WEB_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com` at build/run time.
+3. **Android OAuth Client ID**:
+   - Create an **OAuth client ID → Android**.
+   - Package name: `com.example.vidyatri` (or your production `applicationId` in `vidyatri/android/app/build.gradle.kts`).
+   - Add your debug and release **SHA-1 signing certificate fingerprints** (`keytool -list -v -keystore ...`).
+   - Pass your Web Client ID as `--dart-define=GOOGLE_SERVER_CLIENT_ID=...` on Android so `google_sign_in` returns an `idToken`.
+4. **Backend Environment (`backend/.env`)**:
+   ```env
+   GOOGLE_CLIENT_IDS="YOUR_WEB_CLIENT_ID.apps.googleusercontent.com,YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com"
+   ```
+   > Never commit `.env` or real OAuth client secrets to Git.
+
+---
+
+## Voice Input & Text-to-Speech (AI Tutor)
+
+- **Packages**: `speech_to_text` (`^7.0.0`) and `flutter_tts` (`^4.2.0`).
+- **Android Permissions** (`vidyatri/android/app/src/main/AndroidManifest.xml`):
+  - `android.permission.RECORD_AUDIO` and `android.permission.INTERNET`
+  - `<queries>` declarations for `android.speech.RecognitionService` and `android.intent.action.TTS_SERVICE`.
+- **Supported Languages**: English (`en_IN` / `en-US`) and Hindi (`hi_IN` / `hi-IN`) with automatic fallback if a device lacks a specific TTS voice.
+
+---
+
+## HTTP Rate Limiting (SlowAPI)
+
+The FastAPI backend integrates `slowapi` with safe socket-IP identification (`request.client.host`, ignoring spoofable `X-Forwarded-For` headers) and custom HTTP `429` JSON responses.
+
+Configure in `backend/.env`:
+```env
+RATE_LIMIT_ENABLED=True
+# Use memory:// locally; use Redis for multi-instance production deployments:
+RATE_LIMIT_STORAGE_URI="redis://localhost:6379/0"
+RATE_LIMIT_AUTH="10/minute"
+RATE_LIMIT_AI="20/minute"
+RATE_LIMIT_DEFAULT="120/minute"
+```
+
+---
+
 ## Screenshots
 
 > Add app screenshots here (Home Dashboard, Learn & Chapters, Quiz Engine, Rewards & Leaderboard, Hindi Medium, Dark Mode).

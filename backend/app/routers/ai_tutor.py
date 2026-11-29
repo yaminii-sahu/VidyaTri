@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_student
+from app.core.limiter import limiter
 from app.models import StudentProfile, AiConversation
 from app.schemas import AiQueryRequest, AiQueryResponse, AiMessageResponse
 from app.services.ai_service import AiService
@@ -11,7 +13,9 @@ from app.services.ai_service import AiService
 router = APIRouter(prefix="/ai-tutor", tags=["AI Tutor"])
 
 @router.post("/ask", response_model=AiQueryResponse)
+@limiter.limit(lambda: settings.RATE_LIMIT_AI)
 async def ask_doubt(
+    request: Request,
     req: AiQueryRequest,
     student: StudentProfile = Depends(get_current_student),
     db: Session = Depends(get_db)

@@ -41,6 +41,9 @@ def db():
 
 @pytest.fixture
 def client(db):
+    from app.core.limiter import limiter
+    limiter.reset()
+
     def override_get_db():
         try:
             yield db

@@ -252,3 +252,117 @@ def test_role_based_access(client, student_auth_headers, admin_auth_headers):
     data = admin_res.json()
     assert data["total_users"] >= 2
     assert data["classes_count"] >= 12
+
+
+def test_google_oauth_authentication(client, monkeypatch):
+    from app.core.config import settings
+    from google.oauth2 import id_token as google_id_token
+
+    # 1. Server unconfigured returns 503
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", [])
+    unconf_res = client.post(
+        "/api/v1/auth/google",
+        json={"id_token": "dummy_google_id_token_value"},
+    )
+    assert unconf_res.status_code == 503
+
+    # Configure valid client ID
+    test_client_id = "test-web-client-id.apps.googleusercontent.com"
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", [test_client_id])
+
+    # 2. Invalid / expired token raises ValueError -> 401
+    def mock_invalid_verify(token, req):
+        raise ValueError("Token expired")
+
+    monkeypatch.setattr(google_id_token, "verify_oauth2_token", mock_invalid_verify)
+    invalid_res = client.post(
+        "/api/v1/auth/google",
+        json={"id_token": "expired_or_invalid_token_12345"},
+    )
+    assert invalid_res.status_code == 401
+
+    # 3. Wrong audience -> 401
+    def mock_wrong_aud(token, req):
+        return {
+            "iss": "https://accounts.google.com",
+            "aud": "wrong-client-id.apps.googleusercontent.com",
+            "email": "yamini@example.com",
+            "email_verified": True,
+            "name": "Yamini Sahu",
+        }
+
+    monkeypatch.setattr(google_id_token, "verify_oauth2_token", mock_wrong_aud)
+    aud_res = client.post(
+        "/api/v1/auth/google",
+        json={"id_token": "valid_sig_wrong_aud_12345"},
+    )
+    assert aud_res.status_code == 401
+
+    # 4. Valid Google ID token -> creates new student & returns VidyaTri JWT
+    def mock_valid_verify(token, req):
+        return {
+            "iss": "https://accounts.google.com",
+            "aud": test_client_id,
+            "email": "yamini.google@example.com",
+            "email_verified": True,
+            "name": "Yamini Sahu",
+            "picture": "https://example.com/avatar.png",
+        }
+
+    monkeypatch.setattr(google_id_token, "verify_oauth2_token", mock_valid_verify)
+    ok_res = client.post(
+        "/api/v1/auth/google",
+        json={"id_token": "valid_google_token_12345", "student_class": 12, "medium": "English"},
+    )
+    assert ok_res.status_code == 200
+    tok = ok_res.json()
+    assert "access_token" in tok
+    assert tok["full_name"] == "Yamini Sahu"
+    assert tok["student_class"] == 12
+    user_id_1 = tok["user_id"]
+
+    # 5. Re-authenticating with same Google account retrieves existing user
+    ok_res_2 = client.post(
+        "/api/v1/auth/google",
+        json={"id_token": "valid_google_token_67890"},
+    )
+    assert ok_res_2.status_code == 200
+    assert ok_res_2.json()["user_id"] == user_id_1
+
+
+def test_rate_limiting_enforcement(client, student_auth_headers, monkeypatch):
+    from app.core.config import settings
+    from app.core.limiter import limiter
+
+    # Reset limiter storage and set a tight limit for deterministic testing
+    limiter.reset()
+    monkeypatch.setattr(settings, "RATE_LIMIT_AUTH", "2/minute")
+    monkeypatch.setattr(settings, "RATE_LIMIT_AI", "2/minute")
+
+    # Auth endpoint: 2 allowed, 3rd triggers HTTP 429
+    for _ in range(2):
+        res = client.post("/api/v1/auth/forgot-password", json={"email": "test@example.com"})
+        assert res.status_code == 200
+
+    blocked_auth = client.post("/api/v1/auth/forgot-password", json={"email": "test@example.com"})
+    assert blocked_auth.status_code == 429
+    assert blocked_auth.json()["error"] == "rate_limit_exceeded"
+
+    # AI Tutor endpoint: 2 allowed, 3rd triggers HTTP 429
+    limiter.reset()
+    for _ in range(2):
+        ai_res = client.post(
+            "/api/v1/ai-tutor/ask",
+            headers=student_auth_headers,
+            json={"query": "What is binary?", "subject": "Computer Science", "language": "English"},
+        )
+        assert ai_res.status_code == 200
+
+    blocked_ai = client.post(
+        "/api/v1/ai-tutor/ask",
+        headers=student_auth_headers,
+        json={"query": "What is binary?", "subject": "Computer Science", "language": "English"},
+    )
+    assert blocked_ai.status_code == 429
+    assert blocked_ai.json()["error"] == "rate_limit_exceeded"
+

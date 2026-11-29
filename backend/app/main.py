@@ -4,10 +4,13 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.database import engine, Base, SessionLocal
+from app.core.limiter import limiter, custom_rate_limit_handler
 from app.services.seed_service import seed_database
 from app.routers import (
     auth, students, lms, quizzes, gamification, sync, ai_tutor, dashboards
@@ -46,6 +49,11 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
     lifespan=lifespan
 )
+
+# Attach SlowAPI Rate Limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, custom_rate_limit_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # CORS Middleware (supports web, emulators, local dev, LAN, production)
 app.add_middleware(

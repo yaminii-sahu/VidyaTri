@@ -1,7 +1,13 @@
+import re
+import secrets
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.core.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token, decode_token
@@ -9,14 +15,15 @@ from app.core.security import (
 from app.core.dependencies import get_current_user
 from app.models import User, StudentProfile, UserRole
 from app.schemas import (
-    RegisterRequest, LoginRequest, TokenResponse,
+    RegisterRequest, LoginRequest, TokenResponse, GoogleAuthRequest,
     RefreshTokenRequest, PasswordResetRequest, PasswordResetConfirm, ChangePasswordRequest
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(req: RegisterRequest, db: Session = Depends(get_db)):
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def register(request: Request, req: RegisterRequest, db: Session = Depends(get_db)):
     # 1. Check duplicate username
     if db.query(User).filter(User.username == req.username).first():
         raise HTTPException(
@@ -89,7 +96,8 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
     )
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     ident = req.identifier.strip()
     user = db.query(User).filter(
         (User.username == ident) | (User.email == ident) | (User.phone_number == ident)
@@ -128,6 +136,118 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
         full_name=full_name,
         student_class=student_class,
         medium=medium
+    )
+
+@router.post("/google", response_model=TokenResponse)
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def google_login(request: Request, req: GoogleAuthRequest, db: Session = Depends(get_db)):
+    """
+    Verify a Google OAuth2 ID Token and issue a VidyaTri JWT session.
+    Validates Google cryptographic signature, issuer, audience (GOOGLE_CLIENT_IDS), and expiration.
+    """
+    if not settings.GOOGLE_CLIENT_IDS:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google OAuth is not configured on the server. Set GOOGLE_CLIENT_IDS in environment.",
+        )
+
+    try:
+        idinfo = google_id_token.verify_oauth2_token(
+            req.id_token,
+            google_requests.Request(),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid or expired Google ID token: {exc}",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if idinfo.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Google token issuer",
+        )
+
+    aud = idinfo.get("aud")
+    if aud not in settings.GOOGLE_CLIENT_IDS:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google token audience mismatch",
+        )
+
+    email = idinfo.get("email")
+    if not email or not idinfo.get("email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is not verified",
+        )
+
+    name = (idinfo.get("name") or email.split("@")[0]).strip()
+    picture = idinfo.get("picture")
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        base_username = re.sub(r"[^a-zA-Z0-9_]", "_", email.split("@")[0]).lower()[:40]
+        if len(base_username) < 3:
+            base_username = f"student_{base_username}"
+        username = base_username
+        while db.query(User).filter(User.username == username).first():
+            username = f"{base_username}_{secrets.token_hex(2)}"
+
+        user = User(
+            username=username,
+            email=email,
+            hashed_password=hash_password(secrets.token_urlsafe(32)),
+            role=UserRole.STUDENT,
+            is_active=True,
+            is_verified=True,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        student = StudentProfile(
+            user_id=user.id,
+            full_name=name,
+            student_class=req.student_class,
+            medium=req.medium,
+            profile_image_url=picture,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+        )
+        db.add(student)
+        db.commit()
+        db.refresh(user)
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive",
+        )
+
+    full_name = user.username
+    student_class = None
+    medium = None
+    if user.student_profile:
+        full_name = user.student_profile.full_name
+        student_class = user.student_profile.student_class
+        medium = user.student_profile.medium
+
+    access_token = create_access_token(user.id, role=user.role.value)
+    refresh_token = create_refresh_token(user.id, role=user.role.value)
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=user.id,
+        role=user.role.value,
+        username=user.username,
+        full_name=full_name,
+        student_class=student_class,
+        medium=medium,
     )
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -176,13 +296,15 @@ def logout(current_user: User = Depends(get_current_user)):
     return {"message": "Successfully logged out"}
 
 @router.post("/forgot-password")
-def forgot_password(req: PasswordResetRequest, db: Session = Depends(get_db)):
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def forgot_password(request: Request, req: PasswordResetRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == req.email).first()
     # Always return success message to avoid user enumeration
     return {"message": "If this email is registered, a password reset link has been dispatched."}
 
 @router.post("/reset-password")
-def reset_password(req: PasswordResetConfirm, db: Session = Depends(get_db)):
+@limiter.limit(lambda: settings.RATE_LIMIT_AUTH)
+def reset_password(request: Request, req: PasswordResetConfirm, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == req.email).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

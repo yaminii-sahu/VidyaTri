@@ -6,6 +6,8 @@ import 'package:vidyatri/login_screen.dart';
 import 'package:vidyatri/main.dart';
 import 'package:vidyatri/models/student.dart';
 import 'package:vidyatri/onboarding_screen.dart';
+import 'package:vidyatri/pages/ai_tutor_screen.dart';
+import 'package:vidyatri/pages/google_signin_page.dart';
 import 'package:vidyatri/pages/quiz_screen.dart';
 import 'package:vidyatri/services/app_data.dart';
 import 'package:vidyatri/services/curriculum_data.dart';
@@ -234,6 +236,32 @@ void main() {
       await tester.pump();
 
       expect(find.text('Quiz Complete!'), findsOneWidget);
+    });
+
+    testWidgets('GoogleSignInPage renders OAuth 2.0 controls',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const VidyaTri(initialScreen: GoogleSignInPage()),
+      );
+      expect(find.text('Google OAuth 2.0 Sign-In'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Switch Google Account'), findsOneWidget);
+    });
+
+    testWidgets('AiTutorScreen renders voice input mic, TTS Listen, and answers doubt',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const VidyaTri(initialScreen: AiTutorScreen()),
+      );
+      expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+      expect(find.text('Listen'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'What is photosynthesis?');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('What is photosynthesis?'), findsOneWidget);
+      expect(find.textContaining('Photosynthesis'), findsWidgets);
     });
   });
 }

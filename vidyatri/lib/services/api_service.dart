@@ -256,6 +256,51 @@ class ApiService {
     return null;
   }
 
+  /// Verifies Google OAuth2 ID token on FastAPI backend and issues VidyaTri JWT session.
+  static Future<Map<String, dynamic>> googleLogin({
+    required String idToken,
+    int studentClass = 6,
+    String medium = 'English',
+  }) async {
+    final res = await _retryRequest(() {
+      final uri = Uri.parse('$_baseUrl/api/v1/auth/google');
+      return http.post(
+        uri,
+        headers: _headers(requiresAuth: false),
+        body: jsonEncode({
+          'id_token': idToken,
+          'student_class': studentClass,
+          'medium': medium,
+        }),
+      ).timeout(const Duration(seconds: 10));
+    });
+
+    if (res == null) {
+      return {
+        'success': false,
+        'error': 'Unable to reach VidyaTri backend server. Please ensure the backend is running.',
+      };
+    }
+
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) {
+      if (body.containsKey('access_token')) {
+        await saveTokens(
+          accessToken: body['access_token'] as String,
+          refreshToken: body['refresh_token'] as String,
+        );
+      }
+      connectionStatusNotifier.value = ServerConnectionStatus.connected;
+      return {'success': true, 'data': body};
+    }
+
+    return {
+      'success': false,
+      'status': res.statusCode,
+      'error': body['detail'] ?? 'Google authentication failed (${res.statusCode})',
+    };
+  }
+
   /// Automatically refreshes expired JWT tokens
   static Future<bool> refreshAccessToken() async {
     if (_refreshToken == null || _refreshToken!.isEmpty) return false;
@@ -362,10 +407,9 @@ class ApiService {
         uri,
         headers: _headers(),
         body: jsonEncode({
-          'question': question,
-          'class_number': classNumber,
-          'subject': subject,
-          'language': language,
+          'query': question,
+          'subject': subject ?? 'General',
+          'language': language == 'hi' ? 'Hindi' : 'English',
           'conversation_id': conversationId,
         }),
       ).timeout(const Duration(seconds: 12));

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../models/learning_models.dart';
 import '../services/api_service.dart';
 import '../services/app_data.dart';
 import '../services/curriculum_data.dart';
-import '../theme/app_theme.dart';
 import 'quiz_screen.dart';
+
+enum _TtsPlaybackState { stopped, playing, paused }
 
 class AiTutorScreen extends StatefulWidget {
   const AiTutorScreen({super.key});
@@ -17,6 +20,21 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   final TextEditingController _questionController = TextEditingController();
   final List<_ChatMessage> _messages = [];
 
+  // Voice Input (Speech-to-Text)
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _speechAvailable = false;
+  bool _isListening = false;
+  bool _isProcessingQuery = false;
+
+  // Text-to-Speech (TTS)
+  final FlutterTts _flutterTts = FlutterTts();
+  _TtsPlaybackState _ttsState = _TtsPlaybackState.stopped;
+  int? _activeSpeakingIndex;
+
+  static const Color _navy = Color(0xFF10213C);
+  static const Color _yellow = Color(0xFFFFB21A);
+  static const Color _lavender = Color(0xFFEDE5FF);
+
   @override
   void initState() {
     super.initState();
@@ -25,24 +43,227 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       _ChatMessage(
         isUser: false,
         text: isHi
-            ? 'नमस्ते ${AppData.student.name}! मैं विद्यात्री AI ट्यूटर हूँ। गणित, विज्ञान, अंग्रेज़ी या कंप्यूटर से जुड़ा कोई भी प्रश्न पूछें या अभ्यास क्विज़ बनाएं।'
-            : 'Hi ${AppData.student.name}! I am VidyaTri AI Tutor. Ask any doubt in Math, Science, English, or Computer Science, or tap "Generate Practice Quiz" below.',
+            ? 'नमस्ते ${AppData.student.name}! मैं विद्यात्री AI ट्यूटर हूँ। गणित, विज्ञान, अंग्रेज़ी या कंप्यूटर से जुड़ा कोई भी प्रश्न पूछें या माइक से बोलें।'
+            : 'Hi ${AppData.student.name}! I am VidyaTri AI Tutor. Ask any doubt in Math, Science, English, or Computer Science by typing or tapping the microphone.',
       ),
     );
+    _initTts();
+  }
+
+  Future<void> _initTts() async {
+    try {
+      await _flutterTts.setSpeechRate(0.48);
+      await _flutterTts.setVolume(1.0);
+      await _flutterTts.setPitch(1.0);
+
+      _flutterTts.setStartHandler(() {
+        if (mounted) {
+          setState(() => _ttsState = _TtsPlaybackState.playing);
+        }
+      });
+      _flutterTts.setCompletionHandler(() {
+        if (mounted) {
+          setState(() {
+            _ttsState = _TtsPlaybackState.stopped;
+            _activeSpeakingIndex = null;
+          });
+        }
+      });
+      _flutterTts.setCancelHandler(() {
+        if (mounted) {
+          setState(() {
+            _ttsState = _TtsPlaybackState.stopped;
+            _activeSpeakingIndex = null;
+          });
+        }
+      });
+      _flutterTts.setPauseHandler(() {
+        if (mounted) {
+          setState(() => _ttsState = _TtsPlaybackState.paused);
+        }
+      });
+      _flutterTts.setContinueHandler(() {
+        if (mounted) {
+          setState(() => _ttsState = _TtsPlaybackState.playing);
+        }
+      });
+      _flutterTts.setErrorHandler((msg) {
+        if (mounted) {
+          setState(() {
+            _ttsState = _TtsPlaybackState.stopped;
+            _activeSpeakingIndex = null;
+          });
+        }
+      });
+    } catch (_) {
+      // Safe fallback in headless test environments
+    }
   }
 
   @override
   void dispose() {
     _questionController.dispose();
+    try {
+      _speech.stop();
+      _flutterTts.stop();
+    } catch (_) {}
     super.dispose();
+  }
+
+  Future<void> _toggleListening() async {
+    final isHi = AppData.student.medium == 'Hindi';
+
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
+    // Interrupt any active TTS before listening
+    await _stopSpeaking();
+
+    try {
+      if (!_speechAvailable) {
+        _speechAvailable = await _speech.initialize(
+          onStatus: (status) {
+            if (!mounted) return;
+            if (status == 'done' || status == 'notListening') {
+              setState(() => _isListening = false);
+            }
+          },
+          onError: (error) {
+            if (!mounted) return;
+            setState(() => _isListening = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  isHi
+                      ? 'आवाज़ पहचानने में समस्या: ${error.errorMsg}'
+                      : 'Voice recognition error: ${error.errorMsg}',
+                ),
+              ),
+            );
+          },
+        );
+      }
+
+      if (!_speechAvailable) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isHi
+                  ? 'माइक्रोफ़ोन अनुमति अस्वीकृत या इस डिवाइस पर उपलब्ध नहीं है।'
+                  : 'Microphone permission denied or speech recognition unavailable on this device.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final localeId = isHi ? 'hi_IN' : 'en_IN';
+      setState(() => _isListening = true);
+
+      await _speech.listen(
+        listenOptions: stt.SpeechListenOptions(
+          localeId: localeId,
+          listenMode: stt.ListenMode.dictation,
+          partialResults: true,
+        ),
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            _questionController.text = result.recognizedWords;
+            _questionController.selection = TextSelection.fromPosition(
+              TextPosition(offset: _questionController.text.length),
+            );
+            if (result.finalResult) {
+              _isListening = false;
+            }
+          });
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isListening = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start voice input: $e')),
+      );
+    }
+  }
+
+  Future<void> _speakMessage(int index, String text) async {
+    final isHi = AppData.student.medium == 'Hindi';
+    try {
+      if (_activeSpeakingIndex == index &&
+          _ttsState == _TtsPlaybackState.playing) {
+        await _flutterTts.pause();
+        setState(() => _ttsState = _TtsPlaybackState.paused);
+        return;
+      }
+
+      // Stop any previous playback to prevent overlap
+      await _flutterTts.stop();
+
+      final targetLang = isHi ? 'hi-IN' : 'en-IN';
+      final isLangSupported = await _flutterTts.isLanguageAvailable(targetLang);
+      if (isLangSupported == true) {
+        await _flutterTts.setLanguage(targetLang);
+      } else {
+        await _flutterTts.setLanguage('en-US');
+        if (isHi && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Hindi TTS voice unavailable on this device; using default voice.',
+              ),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      }
+
+      setState(() {
+        _activeSpeakingIndex = index;
+        _ttsState = _TtsPlaybackState.playing;
+      });
+      await _flutterTts.speak(text);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ttsState = _TtsPlaybackState.stopped;
+        _activeSpeakingIndex = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Text-to-Speech unavailable: $e')),
+      );
+    }
+  }
+
+  Future<void> _stopSpeaking() async {
+    try {
+      await _flutterTts.stop();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _ttsState = _TtsPlaybackState.stopped;
+        _activeSpeakingIndex = null;
+      });
+    }
   }
 
   Future<void> _askDoubt() async {
     final query = _questionController.text.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty || _isProcessingQuery) return;
     _questionController.clear();
 
+    if (_isListening) {
+      await _speech.stop();
+    }
+
     setState(() {
+      _isListening = false;
+      _isProcessingQuery = true;
       _messages.add(_ChatMessage(isUser: true, text: query));
     });
 
@@ -54,14 +275,15 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       classNumber: AppData.student.studentClass,
       language: lang,
     );
-    if (apiReply != null && apiReply['answer'] != null) {
-      reply = apiReply['answer'] as String;
+    if (apiReply != null && apiReply['response_text'] != null) {
+      reply = apiReply['response_text'] as String;
     } else {
       reply = _generateTutorReply(query, AppData.student.medium);
     }
 
     if (!mounted) return;
     setState(() {
+      _isProcessingQuery = false;
       _messages.add(_ChatMessage(isUser: false, text: reply!));
     });
   }
@@ -113,7 +335,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
 
     return isHi
         ? 'बहुत अच्छा प्रश्न! इसे छोटे भागों में समझें: मुख्य अवधारणा की पहचान करें, एक उदाहरण लिखें, और फिर अभ्यास क्विज़ से जांचें। आप नीचे "अभ्यास क्विज़ बनाएं" भी दबा सकते हैं!'
-        : 'Great question! Break it down in 3 steps: (1) Identify the core concept, (2) Test with a simple example, and (3) Verify with a quick practice quiz using the button below.';
+        : 'Great question! Break it down in 3 steps: (1) Identify the core concept, (2) Test with a simple example, and (3) Verify with a quick practice quiz using the button above.';
   }
 
   void _generatePracticeQuiz() {
@@ -138,25 +360,86 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     final isHi = AppData.student.medium == 'Hindi';
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FF),
       appBar: AppBar(
-        title: Text(isHi ? 'विद्यात्री AI ट्यूटर' : 'VidyaTri AI Tutor'),
+        backgroundColor: Colors.white,
+        foregroundColor: _navy,
+        elevation: 0,
+        title: Text(
+          isHi ? 'विद्यात्री AI ट्यूटर' : 'VidyaTri AI Tutor',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
           TextButton.icon(
             onPressed: _generatePracticeQuiz,
-            icon: const Icon(Icons.auto_awesome, size: 18),
-            label: Text(isHi ? 'क्विज़ बनाएं' : 'Practice Quiz'),
+            icon: const Icon(Icons.auto_awesome, size: 18, color: _navy),
+            label: Text(
+              isHi ? 'क्विज़ बनाएं' : 'Practice Quiz',
+              style: const TextStyle(color: _navy, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
+            if (_isListening)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                color: _lavender,
+                child: Row(
+                  children: [
+                    const Icon(Icons.mic, color: _navy, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      isHi
+                          ? 'सुन रहा हूँ (${AppData.student.medium})... बोलना बंद करने पर भेजें।'
+                          : 'Listening (${AppData.student.medium})... Tap mic again to stop or edit text.',
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: _messages.length,
+                itemCount: _messages.length + (_isProcessingQuery ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (_isProcessingQuery && index == _messages.length) {
+                    return const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: _yellow,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Text('Thinking...'),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
                   final msg = _messages[index];
+                  final isSpeakingThis = _activeSpeakingIndex == index &&
+                      _ttsState == _TtsPlaybackState.playing;
+                  final isPausedThis = _activeSpeakingIndex == index &&
+                      _ttsState == _TtsPlaybackState.paused;
+
                   return Align(
                     alignment: msg.isUser
                         ? Alignment.centerRight
@@ -168,27 +451,129 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                         maxWidth: MediaQuery.of(context).size.width * 0.78,
                       ),
                       decoration: BoxDecoration(
-                        color: msg.isUser
-                            ? AppColor.primaryPurple
-                            : Theme.of(context).cardColor,
+                        color: msg.isUser ? _navy : Colors.white,
                         borderRadius: BorderRadius.circular(16),
+                        border: msg.isUser
+                            ? null
+                            : Border.all(color: const Color(0xFFE3E6F2)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _navy.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        msg.text,
-                        style: TextStyle(
-                          color: msg.isUser ? Colors.white : null,
-                          height: 1.4,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            msg.text,
+                            style: TextStyle(
+                              color: msg.isUser ? Colors.white : _navy,
+                              height: 1.45,
+                            ),
+                          ),
+                          if (!msg.isUser) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => _speakMessage(index, msg.text),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _lavender,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isSpeakingThis
+                                              ? Icons.pause_rounded
+                                              : Icons.volume_up_rounded,
+                                          size: 16,
+                                          color: _navy,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          isSpeakingThis
+                                              ? 'Pause'
+                                              : (isPausedThis ? 'Resume' : 'Listen'),
+                                          style: const TextStyle(
+                                            color: _navy,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (isSpeakingThis || isPausedThis) ...[
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: _stopSpeaking,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF4D9),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.stop_rounded,
+                                              size: 16, color: _navy),
+                                          SizedBox(width: 2),
+                                          Text(
+                                            'Stop',
+                                            style: TextStyle(
+                                              color: _navy,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   );
                 },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(
                 children: [
+                  IconButton.filled(
+                    tooltip: isHi ? 'आवाज़ से पूछें' : 'Voice Input',
+                    onPressed: _toggleListening,
+                    style: IconButton.styleFrom(
+                      backgroundColor: _isListening ? _yellow : _lavender,
+                      foregroundColor: _navy,
+                    ),
+                    icon: Icon(_isListening ? Icons.mic : Icons.mic_none_rounded),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _questionController,
@@ -197,20 +582,23 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                         hintText: isHi
                             ? 'अपना प्रश्न पूछें (जैसे: photosynthesis, fraction)...'
                             : 'Ask a doubt (e.g. photosynthesis, fraction)...',
+                        filled: true,
+                        fillColor: const Color(0xFFF7F8FF),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: Color(0xFFD9DCE8)),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   IconButton.filled(
-                    onPressed: _askDoubt,
+                    onPressed: _isProcessingQuery ? null : _askDoubt,
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColor.primaryPurple,
-                      foregroundColor: Colors.white,
+                      backgroundColor: _yellow,
+                      foregroundColor: _navy,
                     ),
-                    icon: const Icon(Icons.send),
+                    icon: const Icon(Icons.send_rounded),
                   ),
                 ],
               ),

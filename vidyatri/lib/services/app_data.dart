@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/learning_models.dart';
@@ -319,6 +320,10 @@ class AppData {
     _isLoggedIn = false;
     _activeOtp = null;
     _pendingAuthIdentifier = null;
+    await ApiService.clearTokens();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs!.setBool(_kLoggedInKey, false);
   }

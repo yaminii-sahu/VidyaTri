@@ -32,6 +32,11 @@ class TokenResponse(BaseModel):
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
+class GoogleAuthRequest(BaseModel):
+    id_token: str = Field(..., min_length=10, description="Google OAuth2 ID Token")
+    student_class: int = Field(default=6, ge=1, le=12)
+    medium: str = Field(default="English")
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 

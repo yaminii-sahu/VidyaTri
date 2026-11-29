@@ -34,6 +34,24 @@ class Settings(BaseSettings):
     AI_MODEL_NAME: str = "gemini-1.5-flash"
     AI_RATE_LIMIT_PER_MINUTE: int = 20
 
+    # Google OAuth 2.0
+    GOOGLE_CLIENT_IDS: List[str] = []
+
+    @field_validator("GOOGLE_CLIENT_IDS", mode="before")
+    def assemble_google_client_ids(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, str):
+            return [i.strip() for i in v.split(",") if i.strip()]
+        if isinstance(v, list):
+            return [str(i).strip() for i in v if str(i).strip()]
+        return []
+
+    # Rate Limiting (SlowAPI)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
+    RATE_LIMIT_AUTH: str = "10/minute"
+    RATE_LIMIT_AI: str = "20/minute"
+    RATE_LIMIT_DEFAULT: str = "120/minute"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
