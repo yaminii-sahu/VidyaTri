@@ -19,7 +19,7 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
   final PageController _mobilePageController = PageController();
   int _activePhoneIndex = 0; // For showcase highlight
   int _phone3SubScreen = 0; // 0: Login, 1: Sign Up, 2: Success
-  bool _forceMobileView = false;
+  int _viewMode = 0; // 0: 3-Phone Onboarding, 1: 2-Phone Sign Up, 2: Mobile Flow
 
   @override
   void dispose() {
@@ -34,7 +34,7 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
     if (_mobilePageController.hasClients) {
       _mobilePageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 380),
         curve: Curves.easeInOut,
       );
     }
@@ -43,7 +43,7 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 920 && !_forceMobileView;
+    final isDesktop = size.width >= 900 && _viewMode != 2;
 
     if (isDesktop) {
       return _buildDesktopShowcase(context, size);
@@ -52,10 +52,11 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
     }
   }
 
-  /// 3-Phone Presentation Showcase on Deep Navy-Black with Golden Wave Contour Lines
+  /// Desktop / Tablet Landscape Showcase on Deep Navy-Black with Golden Wave Lines
   Widget _buildDesktopShowcase(BuildContext context, Size size) {
-    final phoneHeight = (size.height * 0.76).clamp(520.0, 680.0);
-    final phoneWidth = phoneHeight * 0.49;
+    // Proportional dimensions for phone frames
+    double phoneHeight = (size.height * 0.76).clamp(520.0, 670.0);
+    double phoneWidth = phoneHeight * 0.49;
 
     return Scaffold(
       backgroundColor: VidyaTriColors.darkBackground,
@@ -70,23 +71,23 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
 
           // 2. Ambient golden and purple glow lights behind phones
           Positioned(
-            left: size.width * 0.15,
-            top: size.height * 0.25,
+            left: size.width * 0.12,
+            top: size.height * 0.22,
             child: Container(
-              width: 300,
-              height: 300,
+              width: 320,
+              height: 320,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: VidyaTriColors.yellowAccent.withValues(alpha: 0.06),
+                color: VidyaTriColors.yellowAccent.withValues(alpha: 0.07),
               ),
             ),
           ),
           Positioned(
-            right: size.width * 0.15,
-            top: size.height * 0.35,
+            right: size.width * 0.12,
+            top: size.height * 0.3,
             child: Container(
-              width: 320,
-              height: 320,
+              width: 340,
+              height: 340,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: const Color(0xFF7C83FD).withValues(alpha: 0.08),
@@ -94,43 +95,50 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
             ),
           ),
 
-          // 3. Top subtle showcase banner with view toggle
+          // 3. Top Navigation Bar (High contrast white brand text + View Switcher)
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
               child: Row(
                 children: [
-                  const VidyaTriBrandHeader(size: 28),
+                  const VidyaTriBrandHeader(size: 30, isDarkBackground: true),
                   const Spacer(),
-                  // View mode toggle button
-                  TextButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _forceMobileView = true;
-                      });
-                    },
-                    icon: const Icon(
-                      Icons.smartphone_rounded,
-                      color: VidyaTriColors.yellowAccent,
-                      size: 18,
-                    ),
-                    label: const Text(
-                      'Mobile View',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+
+                  // Mode Selector Segmented Pill
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        width: 1,
                       ),
                     ),
-                    style: TextButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.1),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.2),
+                    padding: const EdgeInsets.all(4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildModeTab(
+                          label: 'Onboarding (3)',
+                          icon: Icons.view_carousel_rounded,
+                          isSelected: _viewMode == 0,
+                          onTap: () => setState(() => _viewMode = 0),
                         ),
-                      ),
+                        const SizedBox(width: 4),
+                        _buildModeTab(
+                          label: 'Sign Up Flow (2)',
+                          icon: Icons.person_add_alt_1_rounded,
+                          isSelected: _viewMode == 1,
+                          onTap: () => setState(() => _viewMode = 1),
+                        ),
+                        const SizedBox(width: 4),
+                        _buildModeTab(
+                          label: 'Mobile View',
+                          icon: Icons.smartphone_rounded,
+                          isSelected: _viewMode == 2,
+                          onTap: () => setState(() => _viewMode = 2),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -138,56 +146,147 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
             ),
           ),
 
-          // 4. Centered 3 Phones Side-by-Side
-          Center(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // PHONE 1: Welcome & Onboarding
-                  _buildShowcasePhone(
-                    index: 0,
-                    width: phoneWidth,
-                    height: phoneHeight,
-                    child: Screen1WelcomeView(
-                      onGetStarted: () => _advanceTo(1),
-                    ),
-                  ),
-
-                  SizedBox(width: (size.width * 0.035).clamp(20.0, 48.0)),
-
-                  // PHONE 2: Role Selection
-                  _buildShowcasePhone(
-                    index: 1,
-                    width: phoneWidth,
-                    height: phoneHeight,
-                    child: Screen2RoleView(
-                      onRoleSelected: (role) {
-                        AppData.updateStudent(medium: 'English');
-                        _advanceTo(2);
-                      },
-                    ),
-                  ),
-
-                  SizedBox(width: (size.width * 0.035).clamp(20.0, 48.0)),
-
-                  // PHONE 3: Log In / Sign Up / Success
-                  _buildShowcasePhone(
-                    index: 2,
-                    width: phoneWidth,
-                    height: phoneHeight,
-                    child: _buildPhone3Content(),
-                  ),
-                ],
+          // 4. Centered Interactive Phones (Automatically scaled to prevent clipping)
+          Positioned.fill(
+            top: 76,
+            bottom: 20,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: _viewMode == 1
+                      ? _buildSignUpTwoPhoneShowcase(phoneWidth, phoneHeight)
+                      : _buildOnboardingThreePhoneShowcase(phoneWidth, phoneHeight),
+                ),
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildModeTab({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? VidyaTriColors.yellowAccent
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? VidyaTriColors.navyText : Colors.white70,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? VidyaTriColors.navyText : Colors.white,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 3-Phone Showcase (Welcome, Role Selection, Login)
+  Widget _buildOnboardingThreePhoneShowcase(double phoneWidth, double phoneHeight) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // PHONE 1: Welcome & Onboarding
+        _buildShowcasePhone(
+          index: 0,
+          width: phoneWidth,
+          height: phoneHeight,
+          child: Screen1WelcomeView(
+            onGetStarted: () => _advanceTo(1),
+          ),
+        ),
+
+        const SizedBox(width: 36),
+
+        // PHONE 2: Role Selection
+        _buildShowcasePhone(
+          index: 1,
+          width: phoneWidth,
+          height: phoneHeight,
+          child: Screen2RoleView(
+            onRoleSelected: (role) {
+              AppData.updateStudent(medium: 'English');
+              _advanceTo(2);
+            },
+          ),
+        ),
+
+        const SizedBox(width: 36),
+
+        // PHONE 3: Log In / Sign Up / Success
+        _buildShowcasePhone(
+          index: 2,
+          width: phoneWidth,
+          height: phoneHeight,
+          child: _buildPhone3Content(),
+        ),
+      ],
+    );
+  }
+
+  /// 2-Phone Showcase matching user's Sign Up mockup (Sign Up Form & Account Created Successfully)
+  Widget _buildSignUpTwoPhoneShowcase(double phoneWidth, double phoneHeight) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Left Phone: Sign Up Screen
+        _buildShowcasePhone(
+          index: 0,
+          width: phoneWidth,
+          height: phoneHeight,
+          child: Screen4SignupView(
+            isEmbedded: true,
+            onBackPressed: () => setState(() => _viewMode = 0),
+            onAccountCreated: () => setState(() => _activePhoneIndex = 1),
+          ),
+        ),
+
+        const SizedBox(width: 48),
+
+        // Right Phone: Account Created Successfully Screen
+        _buildShowcasePhone(
+          index: 1,
+          width: phoneWidth,
+          height: phoneHeight,
+          child: Screen5SuccessView(
+            onContinue: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const OtpPage()),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -248,8 +347,8 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           transform: isSelected
-              ? Matrix4.diagonal3Values(1.03, 1.03, 1.0)
-              : Matrix4.diagonal3Values(0.98, 0.98, 1.0),
+              ? Matrix4.diagonal3Values(1.025, 1.025, 1.0)
+              : Matrix4.diagonal3Values(0.985, 0.985, 1.0),
           child: ModernPhoneBezel(
             width: width,
             height: height,
@@ -313,14 +412,14 @@ class _MockupPresentationPageState extends State<MockupPresentationPage> {
           ),
 
           // Return to Showcase button if wide screen user chose mobile view
-          if (_forceMobileView)
+          if (_viewMode == 2)
             Positioned(
               top: 40,
               right: 16,
               child: TextButton.icon(
                 onPressed: () {
                   setState(() {
-                    _forceMobileView = false;
+                    _viewMode = 0;
                   });
                 },
                 icon: const Icon(

@@ -19,8 +19,13 @@ class VidyaTriColors {
 /// Logo Header: Navy rounded-square with stylized 'V' + star, and "VidyaTri" with yellow swoosh
 class VidyaTriBrandHeader extends StatelessWidget {
   final double size;
+  final bool isDarkBackground;
 
-  const VidyaTriBrandHeader({super.key, this.size = 32});
+  const VidyaTriBrandHeader({
+    super.key,
+    this.size = 32,
+    this.isDarkBackground = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +38,15 @@ class VidyaTriBrandHeader extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: VidyaTriColors.navyText,
+            color: isDarkBackground ? const Color(0xFF1B2348) : VidyaTriColors.navyText,
             borderRadius: BorderRadius.circular(size * 0.28),
+            border: isDarkBackground
+                ? Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1.2)
+                : null,
             boxShadow: [
               BoxShadow(
-                color: VidyaTriColors.navyText.withValues(alpha: 0.25),
+                color: (isDarkBackground ? Colors.black : VidyaTriColors.navyText)
+                    .withValues(alpha: 0.25),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -80,7 +89,7 @@ class VidyaTriBrandHeader extends StatelessWidget {
             Text(
               'VidyaTri',
               style: TextStyle(
-                color: VidyaTriColors.navyText,
+                color: isDarkBackground ? Colors.white : VidyaTriColors.navyText,
                 fontWeight: FontWeight.w800,
                 fontSize: size * 0.65,
                 letterSpacing: -0.5,

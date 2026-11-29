@@ -228,31 +228,31 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 4),
 
                       // "Log In"
-                      const Text(
+                      Text(
                         'Log In',
                         style: TextStyle(
-                          fontSize: 30,
+                          fontSize: widget.isEmbedded ? 24 : 30,
                           fontWeight: FontWeight.w800,
                           color: primaryNavy,
                           letterSpacing: -0.5,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
 
                       // Subtitle
-                      const Text(
+                      Text(
                         'Continue your learning journey with VidyaTri.',
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: widget.isEmbedded ? 12.5 : 14,
                           color: textSecondary,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
-                      const SizedBox(height: 32),
+                      SizedBox(height: widget.isEmbedded ? 16 : 32),
 
                       // Input 1: Email or Phone (Pill shaped)
                       Container(
-                        height: 54,
+                        height: widget.isEmbedded ? 46 : 54,
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(28),
@@ -291,11 +291,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: widget.isEmbedded ? 10 : 16),
 
                       // Input 2: Password (Pill shaped)
                       Container(
-                        height: 54,
+                        height: widget.isEmbedded ? 46 : 54,
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(28),
@@ -352,7 +352,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
                       // Small blue "Forgot Password?" right-aligned
                       Align(
@@ -382,11 +382,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: widget.isEmbedded ? 14 : 24),
 
                       // Wide yellow pill button: "Log In →"
                       SizedBox(
-                        height: 52,
+                        height: widget.isEmbedded ? 46 : 52,
                         child: ElevatedButton(
                           onPressed: isLoading ? null : login,
                           style: ElevatedButton.styleFrom(
@@ -428,7 +428,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: widget.isEmbedded ? 12 : 24),
 
                       // Divider "Or continue with"
                       Row(
@@ -452,11 +452,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
+                      SizedBox(height: widget.isEmbedded ? 12 : 20),
 
                       // White outlined pill button with Google logo: "Continue with Google"
                       SizedBox(
-                        height: 52,
+                        height: widget.isEmbedded ? 44 : 52,
                         child: OutlinedButton(
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -500,7 +500,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 32),
+                      SizedBox(height: widget.isEmbedded ? 14 : 32),
 
                       // Don't have an account? Sign Up
                       Wrap(
