@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'forgot_password_screen.dart';
+import 'pages/google_signin_page.dart';
 import 'pages/otp_page.dart';
 import 'services/app_data.dart';
 import 'signup_screen.dart';
+import 'widgets/google_logo.dart';
 
 /// Screen 3 matching the exact high-fidelity mockup:
 /// - Back arrow at top left
@@ -459,10 +461,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: widget.isEmbedded ? 44 : 52,
                         child: OutlinedButton(
                           onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Google Sign-In is ready for authentication.'),
-                                duration: Duration(seconds: 2),
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const GoogleSignInPage(),
                               ),
                             );
                           },
@@ -475,20 +477,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              // Google multi-colored icon representation
-                              Image.network(
-                                'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
-                                width: 20,
-                                height: 20,
-                                errorBuilder: (context, error, stackTrace) => const Icon(
-                                  Icons.g_mobiledata_rounded,
-                                  color: Colors.redAccent,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              const Text(
+                            children: const [
+                              GoogleLogoIcon(size: 20),
+                              SizedBox(width: 10),
+                              Text(
                                 'Continue with Google',
                                 style: TextStyle(
                                   color: primaryNavy,

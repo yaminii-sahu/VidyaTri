@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/app_data.dart';
+import '../widgets/google_logo.dart';
 import '../widgets/mockup_illustrations.dart';
+import 'google_signin_page.dart';
 import 'screen5_success.dart';
 
 class Screen4SignupView extends StatefulWidget {
@@ -397,11 +399,10 @@ class _Screen4SignupViewState extends State<Screen4SignupView> {
                         height: 46,
                         child: OutlinedButton(
                           onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Google Authentication configured for VidyaTri.'),
-                                backgroundColor: VidyaTriColors.navyText,
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const GoogleSignInPage(),
                               ),
                             );
                           },
@@ -417,12 +418,8 @@ class _Screen4SignupViewState extends State<Screen4SignupView> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: const [
-                              Icon(
-                                Icons.g_mobiledata_rounded,
-                                color: Colors.redAccent,
-                                size: 26,
-                              ),
-                              SizedBox(width: 8),
+                              GoogleLogoIcon(size: 20),
+                              SizedBox(width: 10),
                               Text(
                                 'Continue with Google',
                                 style: TextStyle(
