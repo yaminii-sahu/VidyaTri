@@ -93,14 +93,16 @@ class _UsernamePageState extends State<UsernamePage> {
                 child: Container(
                   width: 90,
                   height: 90,
-                  padding: const EdgeInsets.all(12),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F1E35),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Image.asset(
                     'icon.png',
-                    fit: BoxFit.contain,
+                    width: 90,
+                    height: 90,
+                    fit: BoxFit.cover,
                   ),
                 ),
               ),

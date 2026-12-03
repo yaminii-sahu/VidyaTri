@@ -342,12 +342,16 @@ class _DesktopSidebar extends StatelessWidget {
                     Container(
                       width: 52,
                       height: 52,
-                      padding: const EdgeInsets.all(6),
+                      clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Image.asset('icon.png', fit: BoxFit.contain),
+                      child: Image.asset(
+                        'icon.png',
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                     if (isExpanded) ...[
                       const SizedBox(height: 8),
